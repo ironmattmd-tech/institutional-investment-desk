@@ -54,15 +54,25 @@ describe("GET /api/v1/investors/:id/portfolio", () => {
 
 describe("GET /api/v1/smart-money", () => {
   it("compte les investisseurs uniques par CUSIP, sans les options", async () => {
-    const b = await (await call("/api/v1/smart-money?period=2026-09-30&min=2")).json<any>();
+    const b = await (await call("/api/v1/smart-money?period=2026-09-30&min=2&min_weight=0")).json<any>();
     expect(b.period).toBe("2026-09-30");
-    expect(b.rows.map((r: any) => r.cusip).sort()).toEqual(["TESTAAAA1", "TESTCCCC3"]);
-    const a = b.rows.find((r: any) => r.cusip === "TESTAAAA1");
+    expect(b.rows.map((r: any) => r.issuer_cusip6).sort()).toEqual(["TESTAA", "TESTCC"]);
+    const a = b.rows.find((r: any) => r.issuer_cusip6 === "TESTAA");
     expect(a.holder_count).toBe(2);
     expect(a.holders.map((h: any) => h.investor_id)).toEqual(["berkshire-hathaway", "baupost"]);
   });
+  it("poids minimal : une position symbolique ne compte pas comme convergence", async () => {
+    // Poids : TESTAA = Berkshire 45 %, Baupost 5 % ; TESTCC = Berkshire 5 %, Baupost 95 %.
+    // Seuil 10 % : chaque émetteur n'a plus qu'un gérant au-dessus du seuil → aucune convergence à 2.
+    const b = await (await call("/api/v1/smart-money?period=2026-09-30&min=2&min_weight=0.1")).json<any>();
+    expect(b.rows).toEqual([]);
+    const b4 = await (await call("/api/v1/smart-money?period=2026-09-30&min=2&min_weight=0.04")).json<any>();
+    expect(b4.rows.map((r: any) => r.issuer_cusip6).sort()).toEqual(["TESTAA", "TESTCC"]);
+    const b1 = await (await call("/api/v1/smart-money?period=2026-09-30&min=1&min_weight=0.1")).json<any>();
+    expect(b1.rows.find((r: any) => r.issuer_cusip6 === "TESTAA").below_threshold[0]).toMatchObject({ investor_id: "baupost" });
+  });
   it("min=1 inclut les positions détenues par un seul investisseur", async () => {
-    const b = await (await call("/api/v1/smart-money?period=2026-09-30&min=1")).json<any>();
+    const b = await (await call("/api/v1/smart-money?period=2026-09-30&min=1&min_weight=0")).json<any>();
     expect(b.count).toBe(3);
   });
 });

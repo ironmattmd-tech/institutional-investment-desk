@@ -70,6 +70,8 @@ export async function portfolio(env: Env, req: Request, id: string): Promise<Res
 export async function smartMoney(env: Env, req: Request): Promise<Response> {
   const url = new URL(req.url);
   const min = Math.max(1, Math.min(10, Number(url.searchParams.get("min") ?? 2) || 2));
+  // Poids minimal pour compter un gérant : une position symbolique n'est pas une conviction.
+  const minWeight = Math.max(0, Math.min(0.5, Number(url.searchParams.get("min_weight") ?? 0.01)));
   const { results: universe } = await env.DB.prepare("SELECT id, display_name FROM investors WHERE in_universe = 1").all<{ id: string; display_name: string }>();
   const names = new Map(universe.map((u) => [u.id, u.display_name]));
   const { results: cover } = await env.DB.prepare(
@@ -86,26 +88,39 @@ export async function smartMoney(env: Env, req: Request): Promise<Response> {
   const activeByInv = new Map([...byInv].map(([k, v]) => [k, resolveActiveFilings(v).active]));
   const rows = await holdingsFor(env, [...activeByInv.values()].flat());
 
-  const groups = new Map<string, { cusip: string; issuer_name: string; holders: { investor_id: string; name: string; weight: number | null; rank: number; value_usd: number | null }[] }>();
+  // Regroupement par émetteur : les 6 premiers caractères du CUSIP identifient l'émetteur (classes A/C réunies).
+  type Holder = { investor_id: string; name: string; weight: number; rank: number; value_usd: number; classes: string[] };
+  const groups = new Map<string, { issuer_cusip6: string; issuer_name: string; cusips: Set<string>; holders: Holder[]; below_threshold: { investor_id: string; name: string; weight: number }[] }>();
   for (const [invId, acc] of activeByInv) {
     const agg = aggregate(rows.filter((r) => acc.includes(r.filing_id)));
     const eq = agg.positions.filter((p) => !p.put_call && p.share_type !== "PRN");
+    const byIssuer = new Map<string, { name: string; weight: number; value: number; best: number; cusips: string[]; classes: string[] }>();
     eq.forEach((p, i) => {
-      if (!groups.has(p.cusip)) groups.set(p.cusip, { cusip: p.cusip, issuer_name: p.issuer_name, holders: [] });
-      groups.get(p.cusip)!.holders.push({ investor_id: invId, name: names.get(invId)!, weight: p.weight, rank: i + 1, value_usd: p.value_usd });
+      const k = p.cusip.slice(0, 6);
+      const e = byIssuer.get(k) ?? { name: p.issuer_name, weight: 0, value: 0, best: i + 1, cusips: [], classes: [] };
+      e.weight += p.weight ?? 0; e.value += p.value_usd ?? 0; e.best = Math.min(e.best, i + 1); e.cusips.push(p.cusip); e.classes.push(p.class_title ?? "");
+      byIssuer.set(k, e);
     });
+    for (const [k, e] of byIssuer) {
+      if (!groups.has(k)) groups.set(k, { issuer_cusip6: k, issuer_name: e.name, cusips: new Set(), holders: [], below_threshold: [] });
+      const g = groups.get(k)!;
+      e.cusips.forEach((c) => g.cusips.add(c));
+      if (e.weight >= minWeight) g.holders.push({ investor_id: invId, name: names.get(invId)!, weight: e.weight, rank: e.best, value_usd: e.value, classes: e.classes });
+      else g.below_threshold.push({ investor_id: invId, name: names.get(invId)!, weight: e.weight });
+    }
   }
   const out = [...groups.values()].filter((g) => g.holders.length >= min).map((g) => ({
-    ...g,
+    issuer_cusip6: g.issuer_cusip6, issuer_name: g.issuer_name, cusips: [...g.cusips],
     holder_count: g.holders.length,
     top10_holders: g.holders.filter((h) => h.rank <= 10).length,
-    avg_weight: g.holders.reduce((s, h) => s + (h.weight ?? 0), 0) / g.holders.length,
-    holders: g.holders.sort((x, y) => (y.weight ?? 0) - (x.weight ?? 0)),
+    avg_weight: g.holders.reduce((s, h) => s + h.weight, 0) / g.holders.length,
+    holders: g.holders.sort((x, y) => y.weight - x.weight),
+    below_threshold: g.below_threshold,
   })).sort((x, y) => y.holder_count - x.holder_count || y.top10_holders - x.top10_holders || y.avg_weight - x.avg_weight);
 
   return json({
-    period, periods: cover.map((c) => ({ period: c.report_period, investors: c.n })), investors_with_filing: coverage, universe_size: universe.length, min_holders: min,
+    period, periods: cover.map((c) => ({ period: c.report_period, investors: c.n })), investors_with_filing: coverage, universe_size: universe.length, min_holders: min, min_weight: minWeight,
     count: out.length, rows: out.slice(0, 200),
-    notice: "Convergence = nombre d'investisseurs uniques de l'univers déclarant le titre (actions, hors options et obligations) pour la même période. Ce n'est pas un signal d'achat : données retardées, périmètre 13F seulement.",
+    notice: "Convergence = nombre de gérants uniques de l'univers détenant l'émetteur (toutes classes d'actions réunies, hors options et obligations) avec un poids d'au moins min_weight, pour la même période. Ce n'est pas un signal d'achat : données retardées, périmètre 13F seulement.",
   });
 }
