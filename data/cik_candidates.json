@@ -322,6 +322,76 @@
       "evidence": "13F-HR période 2024-09-30",
       "notes": null,
       "status": "candidate"
+    },
+    {
+      "investor_id": "akre-capital",
+      "cik": "0001112520",
+      "edgar_name": "AKRE CAPITAL MANAGEMENT LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1112520/000111252025000019/0001112520-25-000019-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "gardner-russo-quinn",
+      "cik": "0000860643",
+      "edgar_name": "GARDNER RUSSO & QUINN LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/860643/0000860643-25-000004-index.html",
+      "evidence": "13F-HR déposé le 2025-08-13 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "markel-group",
+      "cik": "0001096343",
+      "edgar_name": "MARKEL GROUP INC.",
+      "role": "primary",
+      "evidence_url": "https://sec.gov/Archives/edgar/data/1096343/000109634324000124/0001096343-24-000124-index.html",
+      "evidence": "13F-HR déposé le 2024-11-01 (période 2024-09-30)",
+      "notes": "Le 13F de Markel inclut le portefeuille d'actions de l'assureur (géré par Tom Gayner).",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "fundsmith",
+      "cik": "0001569205",
+      "edgar_name": "Fundsmith LLP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1569205000156920525000004/0001569205-25-000004-index.htm",
+      "evidence": "13F-HR déposé le 2025-11-14 (période 2025-09-30)",
+      "notes": "Gestionnaire non-US (Londres) : seuls les titres 13(f) US.",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "ruane-cunniff",
+      "cik": "0001720792",
+      "edgar_name": "Ruane, Cunniff & Goldfarb L.P.",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1720792/0000919574-25-004628-index.html",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "semper-augustus",
+      "cik": "0001115373",
+      "edgar_name": "SEMPER AUGUSTUS INVESTMENTS GROUP LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1115373/0001172661-25-005018-index.html",
+      "evidence": "13F-HR déposé le 2025-11-14 (période 2025-09-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "giverny-capital",
+      "cik": "0001641864",
+      "edgar_name": "Giverny Capital Inc.",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1641864/0001641864-25-000002-index.htm",
+      "evidence": "13F-HR déposé le 2025-02-13 (période 2024-12-31)",
+      "notes": "Gestionnaire non-US (Montréal).",
+      "status": "candidate"
     }
   ]
 }

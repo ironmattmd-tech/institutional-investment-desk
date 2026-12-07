@@ -117,8 +117,8 @@ describe("cik_candidates.json", async () => {
       expect(c.status).toBe("candidate");
     }
   });
-  it("couvre les 30 investisseurs du référentiel, sans CIK en double", () => {
-    expect(new Set(data.candidates.map((c) => c.investor_id)).size).toBe(30);
+  it("couvre les 37 investisseurs (référentiel + ajouts), sans CIK en double", () => {
+    expect(new Set(data.candidates.map((c) => c.investor_id)).size).toBe(37);
     expect(new Set(data.candidates.map((c) => c.cik)).size).toBe(data.candidates.length);
   });
 });
