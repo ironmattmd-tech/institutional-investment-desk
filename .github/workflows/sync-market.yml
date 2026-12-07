@@ -1,0 +1,35 @@
+name: sync-market
+# Cours, capitalisations, actualités et calendrier de résultats (Finnhub, offre gratuite).
+# Après la clôture US, du lundi au vendredi (22:17 UTC) + déclenchement manuel.
+on:
+  schedule:
+    - cron: "17 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Ne rien écrire en base"
+        type: boolean
+        default: false
+
+concurrency: { group: sync-market, cancel-in-progress: false }
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Identifiant D1
+        run: node scripts/ensure-d1.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Synchronisation marché
+        run: npx tsx scripts/sync-market.ts ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

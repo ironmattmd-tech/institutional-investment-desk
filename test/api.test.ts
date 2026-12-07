@@ -10,7 +10,7 @@ describe("GET /api/v1/health", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json<any>();
     expect(body.status).toBe("ok");
-    expect(body.version).toBe("0.8.0");
+    expect(body.version).toBe("0.9.0");
     expect(body.checks.database).toMatchObject({ ok: true, migrated: true });
   });
 
@@ -31,7 +31,7 @@ describe("GET /api/v1/data-status", () => {
     expect(res.status).toBe(200);
     const body = await res.json<any>();
     expect(body.connected_sources).toBe(0);
-    expect(body.sources.map((s: any) => s.id)).toEqual(["manual", "market_data", "sec_company_facts", "sec_edgar_13f"]);
+    expect(body.sources.map((s: any) => s.id)).toEqual(["finnhub", "manual", "market_data", "openfigi", "sec_company_facts", "sec_edgar_13f"]);
     for (const s of body.sources) {
       expect(s.quality_status).toBe("missing");
       expect(s.last_attempt_at).toBeNull();

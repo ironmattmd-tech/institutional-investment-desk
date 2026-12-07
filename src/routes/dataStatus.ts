@@ -1,5 +1,6 @@
 import type { Env } from "../env";
 import { json } from "../http";
+import { isProtected } from "../auth";
 
 /** Une source connectée sans succès depuis plus longtemps que ce délai est signalée 'stale'. */
 export const STALE_AFTER_HOURS = 48;
@@ -57,13 +58,15 @@ FROM sources s ORDER BY s.id`;
  * Une seule requête batch D1 (une sous-requête au sens des quotas Workers).
  */
 export async function dataStatus(env: Env): Promise<Response> {
-  const [sources, investors, filers, filings, holdings] = await env.DB.batch([
+  const [sources, investors, filers, filings, holdings, companies, securities] = await env.DB.batch([
     env.DB.prepare(SOURCES_SQL),
     env.DB.prepare("SELECT tracking_status, COUNT(*) AS n FROM investors GROUP BY tracking_status"),
     env.DB.prepare("SELECT verification_status, COUNT(*) AS n FROM investor_filers GROUP BY verification_status"),
     env.DB.prepare("SELECT parse_status, COUNT(*) AS n, MAX(report_period) AS latest_period, MAX(filing_date) AS latest_filing_date FROM filings GROUP BY parse_status"),
     // Pas de COUNT(*) sur holdings (lecture de toute la table, coûteuse en quota) : total issu du journal de synchro.
     env.DB.prepare("SELECT COALESCE(SUM(records_updated), 0) AS n FROM sync_runs WHERE source_id = 'sec_edgar_13f' AND status IN ('success','partial')"),
+    env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(conviction_summary_json IS NOT NULL), 0) AS tracked, COALESCE(SUM(fundamentals_json IS NOT NULL), 0) AS with_fundamentals, COALESCE(SUM(status <> 'ok'), 0) AS incomplete FROM companies"),
+    env.DB.prepare("SELECT map_status, COUNT(*) AS n FROM securities GROUP BY map_status"),
   ]);
 
   const now = new Date();
@@ -111,6 +114,9 @@ export async function dataStatus(env: Env): Promise<Response> {
       latest_filing_date: filingRows.map((r) => r.latest_filing_date).filter(Boolean).sort().pop() ?? null,
     },
     holdings: { total: Number((holdings.results[0] as { n: number }).n), method: "somme des lignes écrites par les synchronisations" },
+    companies: companies.results[0],
+    securities: byKey(securities.results, "map_status"),
+    access: { protected: isProtected(env), market_data_served: isProtected(env) },
     notice:
       "Les positions 13F couvrent le seul périmètre déclarable 13F, publié jusqu'à 45 jours après la fin du trimestre. Elles ne constituent ni un portefeuille complet ni une position actuelle.",
   });
