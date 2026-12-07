@@ -1,0 +1,16 @@
+{
+  "project": "Institutional Investment Desk",
+  "handoff_created": "2026-12-07",
+  "prototype_file": "prototype/institutional_investment_desk_v0.6.html",
+  "documents": [
+    "README_FR.md",
+    "docs/PROJECT_BRIEF_FR.md",
+    "docs/TECHNICAL_SPEC_FR.md",
+    "docs/DATA_SOURCES_FR.md",
+    "docs/DATA_MODEL_FR.md",
+    "docs/INVESTOR_UNIVERSE_FR.md",
+    "docs/ROADMAP_FR.md",
+    "CLAUDE_HANDOFF_PROMPT_FR.md"
+  ],
+  "status": "Prototype front-end; backend and live data integrations not yet implemented."
+}

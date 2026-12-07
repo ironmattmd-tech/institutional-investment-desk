@@ -1,0 +1,327 @@
+{
+  "_comment": "CIK CANDIDATS (statut 'candidate'), trouvés via des pages d'index EDGAR. Ni vérifiés contre l'API SEC, ni validés par l'utilisateur. Ne pas insérer en base avant validation.",
+  "collected_at": "2026-12-07",
+  "method": "Recherche web → page d'index d'un dépôt 13F sur sec.gov affichant 'Nom (Filer) CIK: ...'",
+  "candidates": [
+    {
+      "investor_id": "berkshire-hathaway",
+      "cik": "0001067983",
+      "edgar_name": "BERKSHIRE HATHAWAY INC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1067983/000095012325008343/0000950123-25-008343-index.html",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "pabrai-investment-funds",
+      "cik": "0001549575",
+      "edgar_name": "Dalal Street, LLC",
+      "role": "primary",
+      "evidence_url": "https://sec.gov/Archives/edgar/data/1549575/000154957523000017/0001549575-23-000017-index.htm",
+      "evidence": "13F-HR déposé le 2023-11-13 ; signé par Mohnish Pabrai (Managing Member) sur les dépôts 2012-2013",
+      "notes": "Entité de gestion de Pabrai. Ancien déclarant individuel « PABRAI MOHNISH » CIK 0001173334 (dépôts jusqu'en 2011) : historique seulement.",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "pabrai-investment-funds",
+      "cik": "0001173334",
+      "edgar_name": "PABRAI MOHNISH",
+      "role": "affiliate",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0001173334/000095012311077493/c65867e13fvhr.txt",
+      "evidence": "13F-HR période 2011-06-30",
+      "notes": "Déclarant historique (individu). À classer inactive si aucun dépôt récent.",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "himalaya-capital",
+      "cik": "0001709323",
+      "edgar_name": "Himalaya Capital Management LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1709323/000204358525000010/0002043585-25-000010-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "abrams-capital",
+      "cik": "0001358706",
+      "edgar_name": "ABRAMS CAPITAL MANAGEMENT, L.P.",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1358706/0001172661-25-002983-index.html",
+      "evidence": "13F-HR déposé le 2025-08-08 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "greenlight-capital",
+      "cik": "0001079114",
+      "edgar_name": "GREENLIGHT CAPITAL INC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1079114/000117266124001512/0001172661-24-001512-index.html",
+      "evidence": "13F-HR déposé le 2024-02-14 (période 2023-12-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "fairholme-capital",
+      "cik": "0001056831",
+      "edgar_name": "FAIRHOLME CAPITAL MANAGEMENT LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1056831/000091957425004911/0000919574-25-004911-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "pershing-square",
+      "cik": "0001336528",
+      "edgar_name": "Pershing Square Capital Management, L.P.",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0001336528/0001172661-25-002315-index.html",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31) ; 13F-HR/A du 2025-04-16 existe",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "icahn",
+      "cik": "0000921669",
+      "edgar_name": "ICAHN CARL C",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/921669/0001539497-25-001390-index.htm",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31), adresse c/o Icahn Enterprises L.P.",
+      "notes": "Déclarant = Carl Icahn à titre individuel, pas Icahn Enterprises. À valider comme représentant de l'univers.",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "third-point",
+      "cik": "0001040273",
+      "edgar_name": "Third Point LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1040273000108514625005277/0001085146-25-005277-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "trian",
+      "cik": "0001345471",
+      "edgar_name": "TRIAN FUND MANAGEMENT, L.P.",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1345471000134547124000018/0001345471-24-000018-index.htm",
+      "evidence": "13F-HR déposé le 2024-05-15 (période 2024-03-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "valueact",
+      "cik": "0001418814",
+      "edgar_name": "ValueAct Holdings, L.P.",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0001418814/0001418812-25-000015-index.html",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "starboard-value",
+      "cik": "0001517137",
+      "edgar_name": "Starboard Value LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1517137/0000921895-25-003099-index.html",
+      "evidence": "13F-HR déposé le 2025-11-14 (période 2025-09-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "tiger-global",
+      "cik": "0001167483",
+      "edgar_name": "TIGER GLOBAL MANAGEMENT LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1167483000091957425004870/0000919574-25-004870-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "coatue",
+      "cik": "0001135730",
+      "edgar_name": "COATUE MANAGEMENT LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1135730/000091957425006976/0000919574-25-006976-index.html",
+      "evidence": "13F-HR déposé le 2025-11-14 (période 2025-09-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "lone-pine",
+      "cik": "0001061165",
+      "edgar_name": "LONE PINE CAPITAL LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1061165000090266425002417/0000902664-25-002417-index.htm",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "tci",
+      "cik": "0001647251",
+      "edgar_name": "TCI Fund Management Ltd",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0001647251/0001647251-25-000005-index.html",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31)",
+      "notes": "Gestionnaire non-US (Londres).",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "viking-global",
+      "cik": "0001103804",
+      "edgar_name": "VIKING GLOBAL INVESTORS LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1103804/0001103804-25-000007-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "maverick-capital",
+      "cik": "0000934639",
+      "edgar_name": "MAVERICK CAPITAL LTD",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0000934639/0000947871-25-000533-index.html",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "duquesne-family-office",
+      "cik": "0001536411",
+      "edgar_name": "Duquesne Family Office LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1536411/000153641125000017/0001536411-25-000017-index.html",
+      "evidence": "13F-HR période 2025-09-30 (fichier form13f_20250930)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "bridgewater",
+      "cik": "0001350694",
+      "edgar_name": "Bridgewater Associates, LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1350694/0001172661-25-003151-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-13 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "appaloosa",
+      "cik": "0001656456",
+      "edgar_name": "Appaloosa LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1656456000165645625000006/0001656456-25-000006-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "tudor",
+      "cik": "0000923093",
+      "edgar_name": "TUDOR INVESTMENT CORP ET AL",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/923093/0000902664-25-001008-index.htm",
+      "evidence": "13F-HR déposé le 2025-02-14 (période 2024-12-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "caxton",
+      "cik": "0000872573",
+      "edgar_name": "CAXTON ASSOCIATES LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/872573/0000872573-25-000004-index.htm",
+      "evidence": "13F-HR déposé le 2025-02-14 (période 2024-12-31)",
+      "notes": "AMBIGU : une entité « CAXTON ASSOCIATES LLP » (Londres) dépose depuis la période 2025-09-30. Transfert de déclarant possible.",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "caxton",
+      "cik": "0002051323",
+      "edgar_name": "CAXTON ASSOCIATES LLP",
+      "role": "affiliate",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/2051323/0002051323-25-000025-index.html",
+      "evidence": "13F-HR déposé le 2025-11-17 (période 2025-09-30)",
+      "notes": "Voir note Caxton Associates LP.",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "brevan-howard",
+      "cik": "0001512857",
+      "edgar_name": "Brevan Howard Capital Management LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0001512857/0000905148-25-001719-index.html",
+      "evidence": "13F-HR déposé le 2025-05-15 (période 2025-03-31)",
+      "notes": "Gestionnaire non-US (Jersey).",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "scion",
+      "cik": "0001649339",
+      "edgar_name": "Scion Asset Management, LLC",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1649339/000187920225000012/0001879202-25-000012-index.htm",
+      "evidence": "13F-HR déposé le 2025-02-14 (période 2024-12-31)",
+      "notes": "Vérifier l'activité récente (dernier dépôt).",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "baupost",
+      "cik": "0001061768",
+      "edgar_name": "BAUPOST GROUP LLC/MA",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/0001061768/0001061768-25-000003-index.html",
+      "evidence": "13F-HR déposé le 2025-05-14 (période 2025-03-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "oaktree",
+      "cik": "0000949509",
+      "edgar_name": "OAKTREE CAPITAL MANAGEMENT LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/949509/0000949509-25-000004-index.html",
+      "evidence": "13F-HR déposé le 2025-08-13 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "southeastern",
+      "cik": "0000807985",
+      "edgar_name": "SOUTHEASTERN ASSET MANAGEMENT INC/TN/",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/807985/0001398344-25-015655-index.html",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "harris-associates",
+      "cik": "0000813917",
+      "edgar_name": "HARRIS ASSOCIATES L P",
+      "role": "primary",
+      "evidence_url": "https://sec.gov/Archives/edgar/data/813917/0001415889-24-013209-index.html",
+      "evidence": "13F-HR déposé le 2024-05-15 (période 2024-03-31)",
+      "notes": null,
+      "status": "candidate"
+    },
+    {
+      "investor_id": "third-avenue",
+      "cik": "0001099281",
+      "edgar_name": "THIRD AVENUE MANAGEMENT LLC",
+      "role": "primary",
+      "evidence_url": "https://sec.gov/Archives/edgar/data/1099281/0001099281-24-000011-index.html",
+      "evidence": "13F-HR période 2024-09-30",
+      "notes": null,
+      "status": "candidate"
+    }
+  ]
+}

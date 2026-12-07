@@ -1,0 +1,29 @@
+# Institutional Investment Desk
+
+Application Web de recherche en investissement : front statique (thème sombre, 10 modules) + API Cloudflare Worker + base D1.
+
+**Version 0.7.0 — incrément 1 (socle).** Aucun connecteur de données n'est actif. Les positions, cours et fondamentaux ne sont pas collectés automatiquement ; l'API le dit explicitement dans `/api/v1/data-status`.
+
+| Document | Rôle |
+|---|---|
+| `AUDIT.md` | Audit du prototype v0.6, écarts au cahier des charges, validation de l'architecture |
+| `PLAN.md` | Décisions techniques et incréments |
+| `docs/CIK_CANDIDATES.md` | CIK candidats des 30 investisseurs, avec preuve — **à valider** |
+| `DEPLOY.md` | Installation, déploiement, rollback, limites (statut de déploiement inclus) |
+| `docs/` | Cahier des charges d'origine |
+| `prototype/` | Prototype v0.6 d'origine, non modifié |
+
+## Endpoints
+
+| Méthode | Chemin | Réponse |
+|---|---|---|
+| GET | `/api/v1/health` | 200 `{status:"ok", version, environment, checks.database{ok, latency_ms, migrated}}` ; 503 `status:"degraded"` avec l'erreur |
+| GET | `/api/v1/data-status` | État de chaque source (`connection_status`, `quality_status` ∈ valid/warning/stale/missing/error, `reason`, `last_attempt_at`, `last_success_at`, `source_period`, `last_error`, `publication_lag`) + volumétrie (investisseurs par statut, CIK vérifiés, dépôts, positions) |
+
+Erreurs : JSON `{error:{code,message}}` — 404 route inconnue, 405 méthode non autorisée, 500 avec le message.
+
+## Démarrage rapide
+
+```bash
+npm ci && cp .dev.vars.example .dev.vars && npm run db:migrate:local && npm test && npm run dev
+```

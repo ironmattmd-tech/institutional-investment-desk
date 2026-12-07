@@ -1,0 +1,23 @@
+name: sec-verify-ciks
+# Vérifie les CIK candidats auprès de la SEC. Lecture seule : n'écrit pas en base.
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Vérifier les CIK (data.sec.gov)
+        run: npx tsx scripts/verify-ciks.ts reports
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cik-verification
+          path: reports/
