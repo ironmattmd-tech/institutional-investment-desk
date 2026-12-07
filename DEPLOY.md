@@ -1,6 +1,6 @@
 # Déploiement
 
-**Statut au 2026-12-07 : NON DÉPLOYÉ.** En attente du dépôt GitHub et des secrets. Le code a été exécuté et testé localement (Workers runtime via Miniflare, D1 locale). Aucun déploiement Cloudflare n'a été fait : il nécessite ton compte. Les étapes ci-dessous sont celles qui ont été exécutées en local, plus les commandes distantes équivalentes, qui n'ont pas été lancées.
+**Statut au 2026-12-07 : DÉPLOYÉ** sur https://institutional-investment-desk.ironmatt-md.workers.dev — /api/v1/health répond `ok`, base migrée. Aucun connecteur de données actif. Le code a été exécuté et testé localement (Workers runtime via Miniflare, D1 locale). Aucun déploiement Cloudflare n'a été fait : il nécessite ton compte. Les étapes ci-dessous sont celles qui ont été exécutées en local, plus les commandes distantes équivalentes, qui n'ont pas été lancées.
 
 ## Prérequis
 
