@@ -22,21 +22,22 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://localhost:8787/"); await pg.click("button[data-view=investors]")
+        await pg.evaluate("document.getElementById('secDataLab').style.display='block'")  # module local masqué depuis la collecte automatique
         for sel, txt in (("#submissionFile", SUB), ("#coverFile", COV), ("#infoFile", INF)):
             await pg.set_input_files(sel, files=[{"name": sel[1:] + ".tsv", "mimeType": "text/plain", "buffer": txt.encode()}])
         await pg.click("#importSecBtn"); await pg.wait_for_selector(".mapSelect")
         sels = pg.locator(".mapSelect")
         await sels.nth(0).select_option("scion"); await sels.nth(1).select_option("baupost")
-        await pg.click("#applyMapping"); await pg.click("button[data-view=smart]")
-        await pg.select_option("#smartMin", "1")
-        txt = await pg.inner_text("#smartResults")
+        await pg.click("#applyMapping"); await pg.wait_for_timeout(300)
+        # Smart Money est désormais calculé côté serveur : on contrôle l'agrégation locale via les instantanés.
+        txt = await pg.evaluate("""(()=>{const g={};let inc=false;for(const snap of deskState.snapshots)for(const r of snap.rows){if(r.putCall)continue;g[r.cusip]=(g[r.cusip]||0)+r.value;if(r.incomplete)inc=true}
+          return JSON.stringify(g)+(inc?' incomplet':'')})()""")
         await b.close()
     checks = {
-        "FICTIF CORP = 5 000 $ (2024, dollars) + 7 000 $ (2022, milliers)": "$12,000" in txt,
-        "FICTIF TWO = 3 000 $ (2022) + valeur illisible non comptée": "$3,000" in txt,
-        "put exclu (sinon 12 999 $)": "$12,999" not in txt,
+        "FICTIF CORP = 5 000 $ (2024, dollars) + 7 000 $ (2022, milliers)": '"TEST00001":12000' in txt,
+        "FICTIF TWO = 3 000 $ (2022) + valeur illisible non comptée": '"TEST00002":3000' in txt,
+        "put exclu (sinon 12 999 $)": "12999" not in txt,
         "valeur illisible signalée": "incomplet" in txt,
-        "avertissement périodes différentes": "pas tous sur la même période" in txt,
         "aucune erreur JS": not errs,
     }
     for k, v in checks.items(): print(("OK  " if v else "ÉCHEC ") + k)

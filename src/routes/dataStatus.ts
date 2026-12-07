@@ -62,7 +62,8 @@ export async function dataStatus(env: Env): Promise<Response> {
     env.DB.prepare("SELECT tracking_status, COUNT(*) AS n FROM investors GROUP BY tracking_status"),
     env.DB.prepare("SELECT verification_status, COUNT(*) AS n FROM investor_filers GROUP BY verification_status"),
     env.DB.prepare("SELECT parse_status, COUNT(*) AS n, MAX(report_period) AS latest_period, MAX(filing_date) AS latest_filing_date FROM filings GROUP BY parse_status"),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM holdings"),
+    // Pas de COUNT(*) sur holdings (lecture de toute la table, coûteuse en quota) : total issu du journal de synchro.
+    env.DB.prepare("SELECT COALESCE(SUM(records_updated), 0) AS n FROM sync_runs WHERE source_id = 'sec_edgar_13f' AND status IN ('success','partial')"),
   ]);
 
   const now = new Date();
@@ -109,7 +110,7 @@ export async function dataStatus(env: Env): Promise<Response> {
       latest_report_period: filingRows.map((r) => r.latest_period).filter(Boolean).sort().pop() ?? null,
       latest_filing_date: filingRows.map((r) => r.latest_filing_date).filter(Boolean).sort().pop() ?? null,
     },
-    holdings: { total: Number((holdings.results[0] as { n: number }).n) },
+    holdings: { total: Number((holdings.results[0] as { n: number }).n), method: "somme des lignes écrites par les synchronisations" },
     notice:
       "Les positions 13F couvrent le seul périmètre déclarable 13F, publié jusqu'à 45 jours après la fin du trimestre. Elles ne constituent ni un portefeuille complet ni une position actuelle.",
   });

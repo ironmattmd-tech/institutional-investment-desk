@@ -142,7 +142,7 @@ loadBackend();
 # 16. Mise en page : la colonne principale ne doit pas s'élargir au contenu ; libellés de version
 rep(".main{padding:28px 34px 48px;", ".main{min-width:0;padding:28px 34px 48px;")
 rep(".topright{display:flex;gap:10px;align-items:center}", ".topright{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}")
-rep("BUILD 0.6 · DATA CONTROL CENTER<br>Import local des données SEC", "BUILD 0.7 · API + D1<br>Connecteurs : aucun actif")
+rep("BUILD 0.6 · DATA CONTROL CENTER<br>Import local des données SEC", "BUILD 0.8 · SEC 13F automatique<br>Collecte quotidienne")
 rep("V0.6 · CONTRÔLE DES SOURCES", "V0.7 · CONTRÔLE DES SOURCES")
 rep("Prototype v0.6 · Data Control Center ·", "v0.7 · API /api/v1 (health, data-status) ·")
 
@@ -170,6 +170,57 @@ renderInvestors=function(){const grid=document.getElementById('investorGrid');if
  renderInvestors();if(out.length){const g=document.getElementById('investorGrid');g.insertAdjacentHTML('afterend',`<div class="feedmeta" style="margin-top:12px"><b>Exclus de l'univers :</b> ${out.map(x=>esc(x.display_name)+' — '+esc(x.universe_note||'')).join(' · ')}</div>`)}}
  catch(e){apiInvestors=null;renderInvestors()}})();
 """)
+
+# 18. Consultation automatique : portefeuille par gérant, Smart Money serveur, import manuel masqué
+rep('<section class="view" id="investors"><div class="card wide"><div class="sectionhead"><h3>SEC Data Lab — import des déclarations 13F</h3>',
+    '<section class="view" id="investors"><div class="card wide" id="secDataLab" style="display:none"><div class="sectionhead"><h3>SEC Data Lab — import des déclarations 13F</h3>')
+rep('<div class="grid investorgrid" id="investorGrid"></div></div></section>',
+    '<div class="feedmeta" style="margin-bottom:10px">Clique sur un gérant pour ouvrir son portefeuille 13F.</div><div class="grid investorgrid" id="investorGrid"></div></div>'
+    '<div class="card wide" id="portfolioCard" style="display:none"><div class="sectionhead"><h3 id="pfTitle">Portefeuille</h3><select id="pfPeriod"></select></div><div id="pfBody" class="empty">Chargement…</div></div></section>')
+rep(".investor{padding:14px}", ".investor{padding:14px;cursor:pointer}.investor:hover{border-color:#3a5060}.investor.sel{box-shadow:inset 0 0 0 1px var(--green)}")
+rep("document.getElementById('smartSearch').addEventListener('input',renderSmart);document.getElementById('smartMin').addEventListener('change',renderSmart);",
+    "document.getElementById('smartSearch').addEventListener('input',()=>renderSmart());document.getElementById('smartMin').addEventListener('change',()=>renderSmart(true));")
+rep('<span class="tag amberbg">EN ATTENTE DES DONNÉES 13F</span>', '<span class="tag greenbg" id="smartTag">SEC 13F · COLLECTE AUTOMATIQUE</span>')
+rep('<div id="smartResults" class="empty">Aucune convergence affichée : importe les fichiers SEC 13F et associe les déclarants aux investisseurs suivis.</div>',
+    '<div id="smartResults" class="empty">Chargement des convergences…</div>')
+rep('<div class="sectionhead" style="margin-top:22px"><h3>Variations trimestrielles</h3><span class="hint">COMPARAISON DES DEUX DERNIERS INSTANTANÉS DISPONIBLES</span></div><div id="changesResults" class="empty">Deux périodes doivent être importées pour calculer les variations.</div>',
+    '<div class="feedmeta" style="margin-top:14px">Variations trimestrielles : ouvre le portefeuille d\'un gérant dans Investor tracker.</div><div id="changesResults" style="display:none"></div>')
+rep('<div class="klabel">POSITIONS À ANALYSER</div><div class="kvalue">—</div><div class="kmeta">En attente des dépôts 13F</div>',
+    '<div class="klabel">TITRES DÉTENUS (UNIVERS)</div><div class="kvalue" id="kpiTitles">—</div><div class="kmeta" id="kpiTitlesMeta">Dernière période 13F</div>')
+rep('<div class="klabel">CONVERGENCES DÉTECTÉES</div><div class="kvalue">—</div><div class="kmeta">Calcul après import des positions</div>',
+    '<div class="klabel">CONVERGENCES (≥ 3 GÉRANTS)</div><div class="kvalue" id="kpiConv">—</div><div class="kmeta" id="kpiConvMeta">Même période, hors options</div>')
+rep("""(async()=>{try{const r=await getJSON('/api/v1/investors?include=all');""", r"""const fmtUsd=v=>v===null||v===undefined?'—':(Math.abs(v)>=1e9?(v/1e9).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Md$':Math.abs(v)>=1e6?(v/1e6).toLocaleString('fr-FR',{maximumFractionDigits:1})+' M$':Math.round(v).toLocaleString('fr-FR')+' $');
+const pct=(v,d=1)=>v===null||v===undefined?'—':(v*100).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+' %';
+const CHG={'nouvelle':'greenbg','renforcée':'greenbg','allégée':'amberbg','inchangée':'','absente du dépôt':'redbg'};
+let pfInv=null;
+async function loadPortfolio(id,period){pfInv=id;const card=document.getElementById('portfolioCard'),body=document.getElementById('pfBody');card.style.display='block';body.className='empty';body.textContent='Chargement…';
+ document.querySelectorAll('#investorGrid .investor').forEach(c=>c.classList.toggle('sel',c.dataset.inv===id));
+ try{const r=await getJSON('/api/v1/investors/'+encodeURIComponent(id)+'/portfolio'+(period?'?period='+period:''));if(!r.ok)throw new Error(r.body?.error?.message||'HTTP '+r.status);const b=r.body;
+  document.getElementById('pfTitle').textContent='Portefeuille 13F — '+b.investor.display_name;
+  const sel=document.getElementById('pfPeriod');sel.innerHTML=b.periods.map(p=>`<option value="${esc(p)}" ${p===b.period?'selected':''}>Période ${esc(p)}</option>`).join('');sel.onchange=()=>loadPortfolio(id,sel.value);
+  if(!b.positions.length){body.textContent=b.notice||'Aucune position.';card.scrollIntoView({behavior:'smooth'});return}
+  const eq=b.positions.filter(p=>!p.put_call),opt=b.positions.filter(p=>p.put_call);
+  const row=p=>`<tr><td>${p.rank??'—'}</td><td class="ticker">${esc(p.issuer_name)}<div class="feedmeta">${esc(p.class_title||'')} · CUSIP ${esc(p.cusip)}${p.put_call?' · <b>'+esc(p.put_call)+'</b>':''}${p.incomplete?' · <span class="amber">incomplet</span>':''}</div></td><td>${fmtUsd(p.value_usd)}</td><td><b>${pct(p.weight)}</b>${p.previous_weight!==null&&p.previous_weight!==undefined?`<div class="feedmeta">avant ${pct(p.previous_weight)}</div>`:''}</td><td>${p.shares===null?'—':Math.round(p.shares).toLocaleString('fr-FR')}</td><td>${p.change?`<span class="tag ${CHG[p.change]||''}">${esc(p.change)}</span>`:'—'}${p.shares_delta_pct!==null&&p.shares_delta_pct!==undefined&&p.change!=='nouvelle'&&p.change!=='inchangée'?`<div class="feedmeta">${p.shares_delta_pct>0?'+':''}${pct(p.shares_delta_pct,0)} d'actions</div>`:''}</td></tr>`;
+  body.className='';body.innerHTML=`<div class="grid kpis"><div class="card"><div class="klabel">POSITIONS (HORS OPTIONS)</div><div class="kvalue">${b.totals.positions}</div><div class="kmeta">Période ${esc(b.period)}</div></div><div class="card"><div class="klabel">VALEUR DÉCLARÉE</div><div class="kvalue">${fmtUsd(b.totals.equity_value_usd)}</div><div class="kmeta">Périmètre 13F</div></div><div class="card"><div class="klabel">POIDS DES 10 PREMIÈRES</div><div class="kvalue">${pct(b.totals.top10_weight,0)}</div><div class="kmeta">Concentration</div></div><div class="card"><div class="klabel">OPTIONS (NOTIONNEL)</div><div class="kvalue">${fmtUsd(b.totals.options_notional_usd)}</div><div class="kmeta">Exclues des poids</div></div></div>
+  <div class="tablewrap"><table><thead><tr><th>Rang</th><th>Émetteur</th><th>Valeur</th><th>Poids</th><th>Actions / nominal</th><th>Vs ${esc(b.previous_period||'—')}</th></tr></thead><tbody>${eq.map(row).join('')}${opt.length?`<tr><td colspan="6" class="muted"><b>Options déclarées</b> (valeur = notionnel du sous-jacent, pas une prime)</td></tr>`+opt.map(row).join(''):''}</tbody></table></div>
+  ${b.absent_from_filing.length?`<div class="feedmeta" style="margin-top:12px"><b>Absentes du dépôt par rapport à ${esc(b.previous_period)} :</b> ${b.absent_from_filing.map(x=>esc(x.issuer_name)+(x.put_call?' ('+esc(x.put_call)+')':'')+' — '+pct(x.previous_weight)).join(' · ')}<br>Une absence ne prouve pas une vente (périmètre, amendement, changement d'identifiant).</div>`:''}
+  <div class="feedmeta" style="margin-top:12px"><b>Sources :</b> ${b.filings.map(f=>`<a href="${esc(f.source_url)}" target="_blank" rel="noopener">${esc(f.form_type)} ${esc(f.accession_number)}</a> déposé le ${esc(f.filing_date)}${f.amendment_type?' ('+esc(f.amendment_type)+')':''}${f.warning?' <span class="amber">'+esc(f.warning)+'</span>':''}`).join(' · ')}${b.warnings.length?'<br><span class="amber">'+b.warnings.map(esc).join(' · ')+'</span>':''}<br>${esc(b.notice)}</div>`;
+  card.scrollIntoView({behavior:'smooth',block:'start'})}
+ catch(e){body.className='notice';body.textContent='Portefeuille indisponible : '+e.message}}
+document.getElementById('investorGrid').addEventListener('click',e=>{const c=e.target.closest('.investor');if(c&&c.dataset.inv&&!e.target.closest('a'))loadPortfolio(c.dataset.inv)});
+let smartData=null;
+renderSmart=async function(reload){const el=document.getElementById('smartResults');const min=document.getElementById('smartMin').value||2;
+ try{if(!smartData||reload){el.className='empty';el.textContent='Chargement…';const r=await getJSON('/api/v1/smart-money?min='+min);if(!r.ok)throw new Error(r.body?.error?.message||'HTTP '+r.status);smartData=r.body}
+  const b=smartData,q=norm(document.getElementById('smartSearch').value||''),rows=b.rows.filter(g=>norm(g.issuer_name+' '+g.cusip).includes(q));
+  if(!rows.length){el.className='empty';el.textContent='Aucun titre ne satisfait ces filtres pour la période '+(b.period||'—')+'.';return}
+  el.className='tablewrap';el.innerHTML=`<div class="feedmeta" style="margin-bottom:8px">Période <b>${esc(b.period)}</b> · ${b.investors_with_filing}/${b.universe_size} gérants ont déposé pour cette période · ${b.count} titre(s) détenus par au moins ${b.min_holders} gérant(s).</div><table><thead><tr><th>Émetteur</th><th>Gérants</th><th>Dont top 10</th><th>Poids moyen</th><th>Détenteurs (poids dans leur portefeuille)</th></tr></thead><tbody>${rows.map(g=>`<tr><td class="ticker">${esc(g.issuer_name)}<div class="feedmeta">CUSIP ${esc(g.cusip)}</div></td><td><span class="tag greenbg">${g.holder_count}</span></td><td>${g.top10_holders}</td><td>${pct(g.avg_weight)}</td><td style="white-space:normal">${g.holders.map(h=>esc(h.name)+' <span class="muted">'+pct(h.weight)+' · #'+h.rank+'</span>').join(' · ')}</td></tr>`).join('')}</tbody></table><div class="feedmeta">${esc(b.notice)}</div>`}
+ catch(e){el.className='notice';el.textContent='Convergences indisponibles : '+e.message}};
+renderSmart(true);
+getJSON('/api/v1/smart-money?min=1').then(r=>{if(!r.ok)return;const b=r.body;document.getElementById('kpiTitles').textContent=b.count.toLocaleString('fr-FR');document.getElementById('kpiTitlesMeta').textContent='Période '+b.period+' · '+b.investors_with_filing+' gérants';document.getElementById('kpiConv').textContent=b.rows.filter(x=>x.holder_count>=3).length+(b.count>200?'+':'');document.getElementById('kpiConvMeta').textContent='Période '+b.period+', hors options'}).catch(()=>{});
+(async()=>{try{const r=await getJSON('/api/v1/investors?include=all');""")
+rep("return `<div class=\"card investor\"><span class=\"tag type\">${esc(FAMILY[x.strategy_family]||x.strategy_family)}</span>",
+    "return `<div class=\"card investor\" data-inv=\"${esc(x.id)}\" title=\"Ouvrir le portefeuille\"><span class=\"tag type\">${esc(FAMILY[x.strategy_family]||x.strategy_family)}</span>")
+rep("renderSmart();renderHistory();showImport(", "renderHistory();showImport(")
 
 open(p, "w", encoding="utf-8").write(s)
 print("patch OK")

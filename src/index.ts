@@ -3,6 +3,7 @@ import { error } from "./http";
 import { health } from "./routes/health";
 import { dataStatus } from "./routes/dataStatus";
 import { investors } from "./routes/investors";
+import { portfolio, smartMoney } from "./routes/portfolio";
 
 type Handler = (env: Env, req: Request) => Promise<Response>;
 
@@ -10,12 +11,14 @@ const ROUTES: Record<string, Handler> = {
   "/api/v1/health": (env) => health(env),
   "/api/v1/data-status": (env) => dataStatus(env),
   "/api/v1/investors": (env, req) => investors(env, req),
+  "/api/v1/smart-money": (env, req) => smartMoney(env, req),
 };
 
 export async function handleApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
-  const handler = ROUTES[path];
+  const pm = path.match(/^\/api\/v1\/investors\/([a-z0-9-]+)\/portfolio$/);
+  const handler: Handler | undefined = ROUTES[path] ?? (pm ? (env, r) => portfolio(env, r, pm[1]) : undefined);
   if (!handler) return error(404, "not_found", `Route inconnue : ${path}`);
   if (req.method !== "GET" && req.method !== "HEAD") {
     return error(405, "method_not_allowed", "Seule la méthode GET est acceptée sur cette route.", { allow: "GET, HEAD" });
