@@ -60,13 +60,19 @@ Risque non testé : au tout premier déploiement d'un compte, Cloudflare peut ex
 
 ## 4. Secrets et variables
 
-| Nom | Où | Incrément |
-|---|---|---|
-| `APP_VERSION`, `ENVIRONMENT` | `vars` dans `wrangler.jsonc` ; `.dev.vars` en local | 1 |
-| `SEC_USER_AGENT` | `npx wrangler secret put SEC_USER_AGENT` (format SEC : `Nom e-mail`) | 2 |
-| `SYNC_TOKEN` | `npx wrangler secret put SYNC_TOKEN` | 2 |
+Secrets GitHub (Settings → Secrets and variables → Actions) ; aucun n'est dans le dépôt ni dans le front.
 
-Aucun secret n'est dans le dépôt ni dans le front. `.dev.vars` est ignoré par Git.
+| Nom | Usage | Obligatoire |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | déploiement, accès D1 des robots | oui |
+| `SEC_USER_AGENT` | robots SEC (format `Nom e-mail`) | oui |
+| `DESK_PASSWORD` | accès privé ; poussé comme secret du Worker à chaque déploiement (16 caractères min.). Sans lui : site public, données Finnhub non servies | recommandé |
+| `FINNHUB_API_KEY` | robot marché (cours, actualités, calendrier) ; sans lui le robot s'arrête proprement | recommandé |
+| `OPENFIGI_API_KEY` | accélère la correspondance CUSIP → ticker (sinon 25 req/min) | non |
+
+`APP_VERSION`, `ENVIRONMENT` : `vars` dans `wrangler.jsonc`. Retirer `DESK_PASSWORD` de GitHub ne le retire pas du Worker : `npx wrangler secret delete DESK_PASSWORD`.
+
+Robots : `sync-13f.yml` (06:23 UTC chaque jour : 13F puis fiches sociétés ; options `skip_13f`, `refresh_facts`, `dry_run`) et `sync-market.yml` (22:17 UTC du lundi au vendredi).
 
 ## 5. Migrations
 
