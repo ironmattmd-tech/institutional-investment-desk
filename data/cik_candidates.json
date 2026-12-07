@@ -57,10 +57,10 @@
       "investor_id": "greenlight-capital",
       "cik": "0001079114",
       "edgar_name": "GREENLIGHT CAPITAL INC",
-      "role": "primary",
+      "role": "affiliate",
       "evidence_url": "https://www.sec.gov/Archives/edgar/data/1079114/000117266124001512/0001172661-24-001512-index.html",
       "evidence": "13F-HR déposé le 2024-02-14 (période 2023-12-31)",
-      "notes": null,
+      "notes": "Ancien déclarant : dernier 13F-HR période 2023-12-31. Relais pris par DME Capital Management, LP (même adresse).",
       "status": "candidate"
     },
     {
@@ -391,6 +391,16 @@
       "evidence_url": "https://www.sec.gov/Archives/edgar/data/1641864/0001641864-25-000002-index.htm",
       "evidence": "13F-HR déposé le 2025-02-13 (période 2024-12-31)",
       "notes": "Gestionnaire non-US (Montréal).",
+      "status": "candidate"
+    },
+    {
+      "investor_id": "greenlight-capital",
+      "cik": "0001489933",
+      "edgar_name": "DME Capital Management, LP",
+      "role": "primary",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/1489933/000117266125003351/0001172661-25-003351-index.htm",
+      "evidence": "13F-HR déposé le 2025-08-14 (période 2025-06-30), 140 East 45th Street (adresse de Greenlight)",
+      "notes": "Déclarant actuel des positions Greenlight / David Einhorn depuis la période 2024-03-31 (13F-NT avant).",
       "status": "candidate"
     }
   ]
