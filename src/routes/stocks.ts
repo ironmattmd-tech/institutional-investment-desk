@@ -26,12 +26,12 @@ const SOURCES = {
 export async function stocks(env: Env): Promise<Response> {
   const market = isProtected(env);
   const { results } = await env.DB.prepare(
-    `SELECT c.cik, c.ticker, c.name, c.sic_description, c.is_financial, c.reporting_currency, c.status, c.status_note, c.metrics_json, c.conviction_summary_json,
+    `SELECT c.cik, c.ticker, c.name, c.issuer_cusip6, c.sic_description, c.is_financial, c.reporting_currency, c.status, c.status_note, c.metrics_json, c.conviction_summary_json,
             q.price, q.change_pct, q.market_cap_usd, q.quote_time, q.currency AS quote_currency,
             (SELECT MIN(report_date) FROM earnings_calendar e WHERE e.ticker = c.ticker AND e.report_date >= date('now')) AS next_earnings
      FROM companies c LEFT JOIN quotes q ON q.ticker = c.ticker WHERE c.conviction_summary_json IS NOT NULL ORDER BY c.ticker`,
   ).all<Record<string, string | number | null>>();
-  const rows = results.map((r) => `{"cik":${js(r.cik)},"ticker":${js(r.ticker)},"name":${js(r.name)},"sector":${js(r.sic_description)},"is_financial":${r.is_financial ? "true" : "false"},"currency":${js(r.reporting_currency)},"status":${js(r.status)},"status_note":${js(r.status_note)},"metrics":${frag(r.metrics_json as string)},"conviction":${frag(r.conviction_summary_json as string)},"quote":${market && r.price !== null ? js({ price: r.price, change_pct: r.change_pct, market_cap_usd: r.market_cap_usd, quote_time: r.quote_time, currency: r.quote_currency }) : "null"},"next_earnings":${market ? js(r.next_earnings) : "null"}}`);
+  const rows = results.map((r) => `{"cik":${js(r.cik)},"ticker":${js(r.ticker)},"name":${js(r.name)},"cusip6":${js(r.issuer_cusip6)},"sector":${js(r.sic_description)},"is_financial":${r.is_financial ? "true" : "false"},"currency":${js(r.reporting_currency)},"status":${js(r.status)},"status_note":${js(r.status_note)},"metrics":${frag(r.metrics_json as string)},"conviction":${frag(r.conviction_summary_json as string)},"quote":${market && r.price !== null ? js({ price: r.price, change_pct: r.change_pct, market_cap_usd: r.market_cap_usd, quote_time: r.quote_time, currency: r.quote_currency }) : "null"},"next_earnings":${market ? js(r.next_earnings) : "null"}}`);
   return raw(`{"count":${rows.length},"market_data":${market},"market_notice":${js(marketNotice(env))},"sources":${js(SOURCES)},"notice":${js("Outil de tri sur données publiées (SEC) et détentions déclarées (13F). Ce n'est ni une recommandation ni un signal d'achat : les 13F ont jusqu'à 45 jours de retard et les fondamentaux décrivent le passé.")},"rows":[${rows.join(",")}]}`);
 }
 

@@ -127,3 +127,10 @@ describe("OpenFIGI et tickers", () => {
     expect(finnhubSymbol("BRK-B")).toBe("BRK.B");
   });
 });
+
+describe("OpenFIGI : cotation US uniquement au second passage", () => {
+  it("refuse un ticker d'une autre place", () => {
+    expect(interpretFigi("G0000000X", { data: [{ ticker: "RR", exchCode: "LN" }] }, true).map_status).toBe("no_match");
+    expect(interpretFigi("G0000000X", { data: [{ ticker: "RR", exchCode: "LN" }, { ticker: "RYCEY", exchCode: "UV" }] }, true).ticker).toBe("RYCEY");
+  });
+});

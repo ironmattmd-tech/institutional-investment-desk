@@ -10,14 +10,20 @@ export const normTicker = (t: string) => t.trim().toUpperCase().replace(/[/.\s]+
 /** Format Finnhub : BRK-B → BRK.B. */
 export const finnhubSymbol = (t: string) => t.replace(/-/g, ".");
 
-export function interpretFigi(cusip: string, r: FigiResult | undefined): Mapping {
+/** Codes de place Bloomberg des marchés US : composite « US » et places « Ux » (UN NYSE, UW/UQ Nasdaq, UA, UP, UV…). */
+const US_EXCH = /^U[A-Z]$/;
+
+/** usOnly : n'accepte qu'une cotation US (évite de prendre le ticker d'une autre place, homonyme d'un ticker US). */
+export function interpretFigi(cusip: string, r: FigiResult | undefined, usOnly = false): Mapping {
   const base = { cusip, ticker: null, figi: null, composite_figi: null, security_type: null, exch_code: null };
   if (!r) return { ...base, map_status: "error", map_note: "réponse absente" };
   if (r.error) return { ...base, map_status: "error", map_note: r.error };
   const rows = r.data ?? [];
   if (!rows.length) return { ...base, map_status: "no_match", map_note: r.warning ?? "aucune correspondance" };
   // Ligne composite US de préférence (exchCode "US"), sinon première ligne actions.
-  const row = rows.find((x) => x.exchCode === "US" && x.ticker) ?? rows.find((x) => x.marketSector === "Equity" && x.ticker) ?? rows[0];
+  const row = rows.find((x) => x.exchCode === "US" && x.ticker)
+    ?? (usOnly ? rows.find((x) => US_EXCH.test(x.exchCode ?? "") && x.ticker) : rows.find((x) => x.marketSector === "Equity" && x.ticker) ?? rows[0]);
+  if (!row) return { ...base, map_status: "no_match", map_note: `${rows.length} ligne(s) hors marchés US` };
   return {
     cusip, ticker: row.ticker ? normTicker(row.ticker) : null, figi: row.figi ?? null, composite_figi: row.compositeFIGI ?? null,
     security_type: row.securityType2 ?? row.securityType ?? null, exch_code: row.exchCode ?? null,

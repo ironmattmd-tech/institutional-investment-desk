@@ -211,7 +211,7 @@ document.getElementById('investorGrid').addEventListener('click',e=>{const c=e.t
 let smartData=null;
 renderSmart=async function(reload){const el=document.getElementById('smartResults');const min=document.getElementById('smartMin').value||2;
  try{if(!smartData||reload){el.className='empty';el.textContent='Chargement…';const r=await getJSON('/api/v1/smart-money?min='+min);if(!r.ok)throw new Error(r.body?.error?.message||'HTTP '+r.status);smartData=r.body}
-  const b=smartData,q=norm(document.getElementById('smartSearch').value||''),rows=b.rows.filter(g=>norm(g.issuer_name+' '+g.cusip).includes(q));
+  const b=smartData,q=norm(document.getElementById('smartSearch').value||''),rows=b.rows.filter(g=>norm(g.issuer_name+' '+g.cusips.join(' ')).includes(q));
   if(!rows.length){el.className='empty';el.textContent='Aucun titre ne satisfait ces filtres pour la période '+(b.period||'—')+'.';return}
   el.className='tablewrap';el.innerHTML=`<div class="feedmeta" style="margin-bottom:8px">Période <b>${esc(b.period)}</b> · ${b.investors_with_filing}/${b.universe_size} gérants ont déposé pour cette période · ${b.count} émetteur(s) détenus par au moins ${b.min_holders} gérant(s) avec un poids ≥ ${pct(b.min_weight,1)} (positions symboliques exclues du décompte).</div><table><thead><tr><th>Émetteur</th><th>Gérants (≥ seuil)</th><th>Dont top 10</th><th>Poids moyen</th><th>Détenteurs (poids dans leur portefeuille)</th></tr></thead><tbody>${rows.map(g=>`<tr><td class="ticker">${esc(g.issuer_name)}<div class="feedmeta">CUSIP ${g.cusips.map(esc).join(', ')}</div></td><td><span class="tag greenbg">${g.holder_count}</span></td><td>${g.top10_holders}</td><td>${pct(g.avg_weight)}</td><td style="white-space:normal">${g.holders.map(h=>esc(h.name)+' <span class="muted">'+pct(h.weight)+' · #'+h.rank+'</span>').join(' · ')}${g.below_threshold.length?'<div class="feedmeta">+ '+g.below_threshold.length+' position(s) symbolique(s) : '+g.below_threshold.map(h=>esc(h.name)+' '+pct(h.weight,2)).join(', ')+'</div>':''}</td></tr>`).join('')}</tbody></table><div class="feedmeta">${esc(b.notice)}</div>`}
  catch(e){el.className='notice';el.textContent='Convergences indisponibles : '+e.message}};
@@ -221,6 +221,46 @@ getJSON('/api/v1/smart-money?min=1').then(r=>{if(!r.ok)return;const b=r.body;doc
 rep("return `<div class=\"card investor\"><span class=\"tag type\">${esc(FAMILY[x.strategy_family]||x.strategy_family)}</span>",
     "return `<div class=\"card investor\" data-inv=\"${esc(x.id)}\" title=\"Ouvrir le portefeuille\"><span class=\"tag type\">${esc(FAMILY[x.strategy_family]||x.strategy_family)}</span>")
 rep("renderSmart();renderHistory();showImport(", "renderHistory();showImport(")
+
+# 19. v0.9 : vues Actions / Fiche / Comparer / Actualités (public/desk2.js), navigation sans import local
+rep('<button data-view="opportunities">⌕ &nbsp; Opportunity scanner</button><button data-view="market">▤ &nbsp; Market intelligence</button><button data-view="research">▤ &nbsp; Fundamental research</button><button data-view="sectors">▥ &nbsp; Sector intelligence</button><button data-view="ideas">✧ &nbsp; Investment ideas</button><button data-view="history">◷ &nbsp; Historical data</button>',
+    '<button data-view="stocks">◆ &nbsp; Actions (screener)</button><button data-view="stock">◇ &nbsp; Fiche action</button><button data-view="compare">⇄ &nbsp; Comparer</button><button data-view="feed">✦ &nbsp; Actualités &amp; résultats</button>')
+rep('<div class="sidefoot">BUILD 0.8 · SEC 13F automatique<br>Collecte quotidienne',
+    '<div class="sidefoot">BUILD 0.9 · collecte automatique<br>SEC 13F · XBRL · Finnhub<br><a href="/logout" class="muted">Se déconnecter</a>')
+rep('id="modeStatus">● MODE IMPORT LOCAL', 'id="modeStatus">● COLLECTE AUTOMATIQUE')
+rep('<div class="topright">', '<div class="topright"><input id="globalSearch" list="globalList" placeholder="Rechercher une action (ticker, nom)…" autocomplete="off"><datalist id="globalList"></datalist>')
+rep('OPPORTUNITÉS QUALIFIÉES</div><div class="kvalue">—</div><div class="kmeta">Aucune donnée validée pour l\'instant',
+    'ACTIONS SUIVIES</div><div class="kvalue" id="kpiStocks">—</div><div class="kmeta" id="kpiStocksMeta">Chargement')
+rep('const titles={', "const titles={stocks:['Actions — screener long terme','Actions détenues par les gérants suivis, triées par qualité, croissance, solidité, conviction et valorisation. Outil de tri, pas une recommandation.'],stock:['Fiche action','Fondamentaux SEC, détention par les gérants, dépôts récents, actualités et prochains résultats.'],compare:['Comparer','Deux à quatre actions côte à côte, sur les mêmes métriques et les mêmes sources.'],feed:['Actualités & résultats','Résultats et événements déposés à la SEC, actualités et calendrier des publications de l’univers suivi.'],")
+rep('<section class="view" id="dataengine">', """<section class="view" id="stocks"><div class="card wide"><div class="sectionhead"><h3>Screener — actions à fort potentiel long terme ?</h3><span class="hint" id="stkCount">—</span></div>
+<div class="notice" id="stkNotice">Chargement…</div>
+<div class="filters"><input id="stkSearch" placeholder="Filtrer : ticker ou nom…"><select id="stkSector"></select><select id="stkMin"><option value="1">≥ 1 gérant à 1 %</option><option value="2">≥ 2 gérants</option><option value="3">≥ 3 gérants</option><option value="5">≥ 5 gérants</option></select><label class="muted"><input type="checkbox" id="stkNoFin"> Hors financières</label><label class="muted"><input type="checkbox" id="stkMoves"> Achats ou renforts ce trimestre</label><button class="btn" id="stkCompare" disabled>Comparer</button></div>
+<div class="weights"><span class="klabel">PONDÉRATION DU SCORE</span><div id="stkWeights"></div></div>
+<div id="stocksBody" class="empty">Chargement…</div></div></section>
+<section class="view" id="stock"><div id="stockBody" class="empty">Choisis une action dans le screener, un portefeuille, Smart Money ou la recherche.</div></section>
+<section class="view" id="compare"><div class="card wide"><div class="sectionhead"><h3>Comparer des actions</h3><span class="hint">2 À 4 TICKERS</span></div><div class="filters"><input id="cmpInput" list="cmpList" placeholder="ex. GOOGL, META, MSFT" style="min-width:280px"><datalist id="cmpList"></datalist><button class="btn" id="cmpGo">Comparer</button></div></div><div id="compareBody" class="empty">Saisis 2 à 4 tickers, ou coche des actions dans le screener.</div></section>
+<section class="view" id="feed"><div class="card wide"><div class="filters"><input id="feedSearch" placeholder="Filtrer : ticker ou nom…"><select id="feedDays"><option value="7">7 derniers jours</option><option value="14" selected>14 derniers jours</option><option value="30">30 derniers jours</option><option value="60">60 derniers jours</option></select><label class="muted"><input type="checkbox" id="feedResults"> Résultats seulement</label></div></div><div id="feedBody" class="empty">Chargement…</div></section>
+<section class="view" id="dataengine">""")
+rep('</body>', '<script src="/desk2.js" defer></script></body>')
+rep('.tag.redbg{color:var(--red);background:#341c1f}', """.tag.redbg{color:var(--red);background:#341c1f}
+#globalSearch{background:#0e151c;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:7px 10px;font-size:12px;min-width:240px}
+.tlink{color:var(--green);text-decoration:none;font-weight:600}.tlink:hover{text-decoration:underline}
+.pbar{display:inline-block;width:56px;height:6px;background:#1d2934;border-radius:3px;vertical-align:middle;overflow:hidden}.pbar i{display:block;height:100%;background:var(--green)}
+.score{font-size:15px;color:var(--green)}th.sortable{cursor:pointer}th.sortable:hover{color:var(--text)}
+.weights{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:10px 0 14px}#stkWeights{display:flex;gap:16px;flex-wrap:wrap}.wlab{font-size:11px;color:var(--muted)}.wlab input{width:80px;vertical-align:middle}
+.grid.six{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.card.mini{padding:12px}.kvalue.sm{font-size:20px}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.grid.feed3{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.pillars{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}.pillars>div{display:flex;flex-direction:column;gap:4px;font-size:11px}
+.chart{width:100%;height:auto}.ctick{fill:var(--muted);font-size:10px}.legend{display:flex;gap:14px;font-size:11px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}
+.feeditem{padding:8px 0;border-bottom:1px solid #1d2934;font-size:12px}.feeditem a{color:var(--text)}.feeditem a:hover{color:var(--green)}
+#pfBody td.ticker,#smartResults td.ticker{cursor:pointer}
+.view>.card+.card,.view>.card+.grid,.view>.grid+.card,.view>.grid+.grid{margin-top:14px}#stockBody>*+*{margin-top:14px}""")
+
+rep("aucun portefeuille réel n’est préchargé. Version 0.7 : un backend (API + base D1) est en place mais <b>aucun connecteur de données n’est encore actif</b> — l’état réel des sources est affiché dans Data engine. Les imports SEC, cours et fiches de cette page restent locaux à ce navigateur. Les cours et fondamentaux ne sont pas connectés.",
+    "version 0.9, collecte automatique. Portefeuilles : dépôts 13F (SEC), jusqu’à 45 jours de retard, positions longues US uniquement. Fondamentaux : comptes déposés à la SEC (XBRL). Cours, actualités et calendrier : Finnhub, différés, servis seulement derrière l’accès privé. Rien n’est estimé ni saisi à la main ; l’état et la fraîcheur de chaque source sont dans Data engine. Aucun écran ne constitue un conseil ou un signal d’achat.")
+rep("INSTITUTIONAL INVESTMENT DESK · v0.7 · API /api/v1 (health, data-status) · Market Intelligence par import CSV · DCF manuel · Historique local des instantanés 13F · Comparaison trimestrielle · Cours et fondamentaux non connectés.",
+    "INSTITUTIONAL INVESTMENT DESK · v0.9 · SEC 13F + XBRL (quotidien) · OpenFIGI · Finnhub (soirs de bourse) · API /api/v1")
+rep("<h3>Screener — actions à fort potentiel long terme ?</h3>", "<h3>Screener long terme</h3>")
 
 open(p, "w", encoding="utf-8").write(s)
 print("patch OK")

@@ -83,19 +83,29 @@ const toMap = candidateCusips.filter((c) => stale(cached.get(c)));
 const key = process.env.OPENFIGI_API_KEY?.trim();
 const perReq = key ? 100 : 10, gap = key ? 300 : 2600;
 const mapped = new Map<string, Mapping>();
-for (const c of chunks(toMap, perReq)) {
-  let res: FigiResult[] | null = null;
-  for (let attempt = 1; attempt <= 4 && !res; attempt++) {
+async function figi(jobs: { idType: string; idValue: string; exchCode?: string }[]): Promise<FigiResult[] | null> {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     const r = await fetch("https://api.openfigi.com/v3/mapping", {
-      method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "X-OPENFIGI-APIKEY": key } : {}) },
-      body: JSON.stringify(c.map((cusip) => ({ idType: "ID_CUSIP", idValue: cusip, exchCode: "US" }))),
+      method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "X-OPENFIGI-APIKEY": key } : {}) }, body: JSON.stringify(jobs),
     });
+    await sleep(gap);
     if (r.status === 429) { await sleep(60_000); continue; }
-    if (!r.ok) { problems.push(`OpenFIGI ${r.status}`); break; }
-    res = await r.json() as FigiResult[];
+    if (!r.ok) { problems.push(`OpenFIGI ${r.status}`); return null; }
+    return await r.json() as FigiResult[];
   }
+  return null;
+}
+// 1er passage : CUSIP, cotation composite US.
+for (const c of chunks(toMap, perReq)) {
+  const res = await figi(c.map((cusip) => ({ idType: "ID_CUSIP", idValue: cusip, exchCode: "US" })));
   c.forEach((cusip, i) => mapped.set(cusip, interpretFigi(cusip, res?.[i])));
-  await sleep(gap);
+}
+// 2e passage pour les échecs : identifiant CINS (CUSIP d'émetteur non américain, commence par une lettre) ou CUSIP sans filtre de place,
+// en n'acceptant qu'une cotation US.
+const retry = toMap.filter((c) => mapped.get(c)?.map_status !== "mapped");
+for (const c of chunks(retry, perReq)) {
+  const res = await figi(c.map((cusip) => ({ idType: /^[A-Z]/.test(cusip) ? "ID_CINS" : "ID_CUSIP", idValue: cusip })));
+  c.forEach((cusip, i) => { const m = interpretFigi(cusip, res?.[i], true); if (m.map_status === "mapped") mapped.set(cusip, { ...m, map_note: ["2e passage", m.map_note].filter(Boolean).join(" ; ") }); });
 }
 const secTickers = tickerIndex(await sec.getJson<any>("https://www.sec.gov/files/company_tickers.json"));
 const secStatements: string[] = [];
@@ -120,7 +130,10 @@ for (const [cusip, cik] of cusipCik) if (!cik6.has(cusip.slice(0, 6))) cik6.set(
 const keyOf = (cusip: string) => cusipCik.get(cusip) ?? cik6.get(cusip.slice(0, 6)) ?? null;
 log(`- OpenFIGI : ${toMap.length} CUSIP interrogés · ${candidateCusips.filter((c) => keyOf(c)).length}/${candidateCusips.length} rattachés à un CIK`);
 const unresolved = selected6.filter((k) => ![...issuerCusips.get(k)!.keys()].some((c) => keyOf(c)));
-if (unresolved.length) problems.push(`${unresolved.length} émetteur(s) sans CIK SEC (étrangers non cotés aux US, fonds, CUSIP inconnus) : ${unresolved.slice(0, 15).map((k) => [...issuerCusips.get(k)!.values()][0].name).join(", ")}${unresolved.length > 15 ? "…" : ""}`);
+if (unresolved.length) {
+  const why = (k: string) => { const c = [...issuerCusips.get(k)!.keys()][0]; const t = mapped.get(c)?.ticker ?? cached.get(c)?.ticker; return `${[...issuerCusips.get(k)!.values()][0].name} (${c}${t ? ` → ${t}, absent de company_tickers` : " → pas de cotation US trouvée"})`; };
+  problems.push(`${unresolved.length} émetteur(s) sans CIK SEC — non suivis : ${unresolved.map(why).join(", ")}`);
+}
 
 // 4. Conviction par CIK
 const conv = computeConviction(books, keyOf, period, prevPeriod, MIN_WEIGHT);

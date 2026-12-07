@@ -2,7 +2,7 @@
 
 Application Web de recherche en investissement : front statique (thème sombre, 10 modules) + API Cloudflare Worker + base D1.
 
-**Version 0.8.0.** Collecte automatique quotidienne des 13F (SEC → D1, via GitHub Actions `sync-13f`, 06:23 UTC) pour les 32 gérants de l'univers, sur 9 trimestres glissants. Cours et fondamentaux : non collectés.
+**Version 0.9.0.** Collecte automatique quotidienne des 13F (SEC → D1, via GitHub Actions `sync-13f`, 06:23 UTC) pour les 32 gérants de l'univers, sur 9 trimestres glissants. Cours et fondamentaux : non collectés.
 
 | Document | Rôle |
 |---|---|
