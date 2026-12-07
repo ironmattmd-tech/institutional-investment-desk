@@ -38,9 +38,9 @@ describe("GET /api/v1/data-status", () => {
       expect(s.last_success_at).toBeNull();
       expect(s.source_period).toBeNull();
     }
-    expect(body.investors.total).toBe(30);
-    expect(body.investors.by_tracking_status).toEqual({ needs_review: 30 });
-    expect(body.sec_filers).toMatchObject({ total: 0, verified: 0 });
+    expect(body.investors.total).toBe(37);
+    expect(body.investors.by_tracking_status).toEqual({ verified: 36, inactive: 1 });
+    expect(body.sec_filers).toMatchObject({ total: 40, verified: 36 });
     expect(body.filings.total).toBe(0);
     expect(body.holdings.total).toBe(0);
   });
@@ -84,6 +84,30 @@ describe("qualityOf", () => {
     expect(qualityOf({ ...base, last_attempt_status: "partial" }, now).quality_status).toBe("warning");
     expect(qualityOf({ ...base, last_success_at: null, last_attempt_status: "running" }, now).quality_status).toBe("missing");
     expect(qualityOf({ ...base, status: "not_connected" }, now).quality_status).toBe("missing");
+  });
+});
+
+describe("GET /api/v1/investors", () => {
+  it("renvoie l'univers suivi (32 gérants), avec déclarants et preuves", async () => {
+    const body = await (await call("/api/v1/investors")).json<any>();
+    expect(body.scope).toBe("universe");
+    expect(body.count).toBe(32);
+    const ids = body.investors.map((i: any) => i.id);
+    for (const out of ["scion", "bridgewater", "tudor", "caxton", "brevan-howard"]) expect(ids).not.toContain(out);
+    for (const inv of body.investors) {
+      const primary = inv.sec_filers.filter((f: any) => f.role === "primary" && f.verification_status === "verified");
+      expect(primary.length, inv.id).toBe(1);
+      expect(primary[0].verification_source_url).toMatch(/^https:\/\/data\.sec\.gov\/submissions\/CIK\d{10}\.json$/);
+    }
+    const gl = body.investors.find((i: any) => i.id === "greenlight-capital");
+    expect(gl.sec_filers.find((f: any) => f.role === "primary").legal_name).toBe("DME Capital Management, LP");
+  });
+  it("include=all renvoie aussi les exclus, avec la raison", async () => {
+    const body = await (await call("/api/v1/investors?include=all")).json<any>();
+    expect(body.count).toBe(37);
+    const scion = body.investors.find((i: any) => i.id === "scion");
+    expect(scion.in_universe).toBe(false);
+    expect(scion.universe_note).toMatch(/enregistrement SEC/);
   });
 });
 

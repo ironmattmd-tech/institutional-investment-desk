@@ -8,7 +8,8 @@ Application Web de recherche en investissement : front statique (thème sombre, 
 |---|---|
 | `AUDIT.md` | Audit du prototype v0.6, écarts au cahier des charges, validation de l'architecture |
 | `PLAN.md` | Décisions techniques et incréments |
-| `docs/CIK_CANDIDATES.md` | CIK candidats des 30 investisseurs, avec preuve — **à valider** |
+| `docs/UNIVERSE.md` | Univers suivi (32 gérants), exclusions et critères |
+| `docs/CIK_CANDIDATES.md` | Historique des CIK candidats et de leurs preuves |
 | `DEPLOY.md` | Installation, déploiement, rollback, limites (statut de déploiement inclus) |
 | `docs/` | Cahier des charges d'origine |
 | `prototype/` | Prototype v0.6 d'origine, non modifié |
@@ -18,6 +19,7 @@ Application Web de recherche en investissement : front statique (thème sombre, 
 | Méthode | Chemin | Réponse |
 |---|---|---|
 | GET | `/api/v1/health` | 200 `{status:"ok", version, environment, checks.database{ok, latency_ms, migrated}}` ; 503 `status:"degraded"` avec l'erreur |
+| GET | `/api/v1/investors[?include=all]` | Univers suivi (ou tout le référentiel) avec déclarants SEC, CIK et preuve de vérification |
 | GET | `/api/v1/data-status` | État de chaque source (`connection_status`, `quality_status` ∈ valid/warning/stale/missing/error, `reason`, `last_attempt_at`, `last_success_at`, `source_period`, `last_error`, `publication_lag`) + volumétrie (investisseurs par statut, CIK vérifiés, dépôts, positions) |
 
 Erreurs : JSON `{error:{code,message}}` — 404 route inconnue, 405 méthode non autorisée, 500 avec le message.

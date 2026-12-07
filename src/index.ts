@@ -2,12 +2,14 @@ import type { Env } from "./env";
 import { error } from "./http";
 import { health } from "./routes/health";
 import { dataStatus } from "./routes/dataStatus";
+import { investors } from "./routes/investors";
 
 type Handler = (env: Env, req: Request) => Promise<Response>;
 
 const ROUTES: Record<string, Handler> = {
   "/api/v1/health": (env) => health(env),
   "/api/v1/data-status": (env) => dataStatus(env),
+  "/api/v1/investors": (env, req) => investors(env, req),
 };
 
 export async function handleApi(req: Request, env: Env): Promise<Response> {

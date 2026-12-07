@@ -4,15 +4,13 @@ import { testEnv } from "./helpers";
 const db = () => testEnv.DB;
 
 describe("référentiel (migration 0002)", () => {
-  it("30 investisseurs, 6 par famille, statut needs_review, données manual", async () => {
-    const { results } = await db().prepare("SELECT strategy_family, COUNT(*) n FROM investors GROUP BY strategy_family").all<any>();
-    expect(results).toHaveLength(5);
-    for (const r of results) expect(r.n).toBe(6);
-    const bad = await db().prepare("SELECT COUNT(*) n FROM investors WHERE tracking_status<>'needs_review' OR data_status<>'manual'").first<any>();
-    expect(bad.n).toBe(0);
+  it("37 entrées au référentiel, 32 dans l'univers suivi", async () => {
+    expect((await db().prepare("SELECT COUNT(*) n FROM investors").first<any>()).n).toBe(37);
+    expect((await db().prepare("SELECT COUNT(*) n FROM investors WHERE in_universe = 1").first<any>()).n).toBe(32);
   });
-  it("aucun CIK n'est pré-rempli", async () => {
-    expect((await db().prepare("SELECT COUNT(*) n FROM investor_filers").first<any>()).n).toBe(0);
+  it("tout CIK vérifié a une preuve et une date (contrainte respectée par la migration 0003)", async () => {
+    const bad = await db().prepare("SELECT COUNT(*) n FROM investor_filers WHERE verification_status='verified' AND (verification_source_url IS NULL OR verified_at IS NULL)").first<any>();
+    expect(bad.n).toBe(0);
   });
 });
 
@@ -24,7 +22,7 @@ describe("contraintes", () => {
   });
   it("refuse un CIK 'verified' sans preuve ni date", async () => {
     await expect(
-      db().prepare("INSERT INTO investor_filers (cik, investor_id, legal_name, verification_status) VALUES ('0000000001','scion','X','verified')").run(),
+      db().prepare("INSERT INTO investor_filers (cik, investor_id, legal_name, verification_status) VALUES ('0000000002','scion','X','verified')").run(),
     ).rejects.toThrow(/CHECK/);
   });
   it("refuse un CIK mal formé", async () => {

@@ -146,5 +146,30 @@ rep("BUILD 0.6 · DATA CONTROL CENTER<br>Import local des données SEC", "BUILD 
 rep("V0.6 · CONTRÔLE DES SOURCES", "V0.7 · CONTRÔLE DES SOURCES")
 rep("Prototype v0.6 · Data Control Center ·", "v0.7 · API /api/v1 (health, data-status) ·")
 
+
+rep("document.getElementById('investorSearch').addEventListener('input',renderInvestors);document.getElementById('categoryFilter').addEventListener('change',renderInvestors);",
+    "document.getElementById('investorSearch').addEventListener('input',()=>renderInvestors());document.getElementById('categoryFilter').addEventListener('change',()=>renderInvestors());")
+rep("document.getElementById('kpiInvestors').textContent=b.investors.total;document.getElementById('kpiInvestorsMeta').textContent='CIK vérifiés : '+b.sec_filers.verified+' · '+(b.investors.by_tracking_status.needs_review||0)+' à vérifier';", "")
+rep(".mobilehead{display:none}", ".mobilehead{display:none}a{color:var(--blue)}a:visited{color:#a99cf0}")
+# 17. Univers depuis l'API (/api/v1/investors) : grille, KPI, ajouts au mapping local
+rep("['harris-associates','Équipe Oakmark','Harris Associates','Contrarian / Deep Value'],['third-avenue','Équipe','Third Avenue Management','Contrarian / Deep Value']];",
+    "['harris-associates','Équipe Oakmark','Harris Associates','Contrarian / Deep Value'],['third-avenue','Équipe','Third Avenue Management','Contrarian / Deep Value'],\n['akre-capital','Chuck Akre / équipe','Akre Capital Management','Growth'],['gardner-russo-quinn','Tom Russo','Gardner Russo & Quinn','Value investing'],['markel-group','Tom Gayner','Markel Group','Value investing'],['fundsmith','Terry Smith','Fundsmith','Growth'],['ruane-cunniff','Équipe Sequoia','Ruane, Cunniff & Goldfarb','Value investing'],['semper-augustus','Chris Bloomstran','Semper Augustus Investments','Value investing'],['giverny-capital','François Rochon','Giverny Capital','Growth']];")
+rep('<h3>Univers institutionnel — 30 investisseurs</h3><span class="hint">LISTE DE SUIVI · MAPPAGE APRÈS IMPORT</span>',
+    '<h3>Univers institutionnel</h3><span class="hint" id="universeHint">LISTE DE SUIVI</span>')
+rep("""loadBackend();
+""", """loadBackend();
+const FAMILY={value:'Value investing',activist:'Activist',growth:'Growth',macro_global:'Macro / Global',contrarian_deep_value:'Contrarian / Deep Value'};
+let apiInvestors=null;
+renderInvestors=function(){const grid=document.getElementById('investorGrid');if(!apiInvestors){grid.innerHTML='<div class="empty">Univers serveur indisponible.</div>';return}
+ const q=(document.getElementById('investorSearch')?.value||'').toLowerCase(),c=document.getElementById('categoryFilter')?.value||'all';
+ grid.innerHTML=apiInvestors.filter(x=>(c==='all'||FAMILY[x.strategy_family]===c)&&JSON.stringify([x.display_name,x.manager_name,x.sec_filers.map(f=>f.legal_name+' '+f.cik)]).toLowerCase().includes(q)).map(x=>{const p=x.sec_filers.find(f=>f.role==='primary'&&f.verification_status==='verified');
+  return `<div class="card investor"><span class="tag type">${esc(FAMILY[x.strategy_family]||x.strategy_family)}</span><strong>${esc(x.display_name)}</strong><small>${esc(x.manager_name||'')}</small>${x.strategy_description?`<div class="feedmeta">${esc(x.strategy_description)}</div>`:''}<div class="feedmeta">${p?`<span class="tag greenbg">CIK vérifié</span> <a href="${esc(p.verification_source_url)}" target="_blank" rel="noopener">${esc(p.cik)}</a> · déclarant : ${esc(p.legal_name)}<br>${esc(p.notes||'')}`:'<span class="tag amberbg">CIK non vérifié</span>'}</div></div>`}).join('')};
+(async()=>{try{const r=await getJSON('/api/v1/investors?include=all');if(!r.ok)throw new Error('HTTP '+r.status);const all=r.body.investors;apiInvestors=all.filter(x=>x.in_universe);
+ const out=all.filter(x=>!x.in_universe);document.getElementById('universeHint').textContent=`${apiInvestors.length} SUIVIS · ${out.length} EXCLUS`;
+ document.getElementById('kpiInvestors').textContent=apiInvestors.length;document.getElementById('kpiInvestorsMeta').textContent=`${apiInvestors.filter(x=>x.tracking_status==='verified').length} CIK vérifiés auprès de la SEC · ${out.length} exclus`;
+ renderInvestors();if(out.length){const g=document.getElementById('investorGrid');g.insertAdjacentHTML('afterend',`<div class="feedmeta" style="margin-top:12px"><b>Exclus de l'univers :</b> ${out.map(x=>esc(x.display_name)+' — '+esc(x.universe_note||'')).join(' · ')}</div>`)}}
+ catch(e){apiInvestors=null;renderInvestors()}})();
+""")
+
 open(p, "w", encoding="utf-8").write(s)
 print("patch OK")
