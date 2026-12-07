@@ -227,10 +227,15 @@ export function computeMetrics(f: Fundamentals, isFinancial: boolean): Metrics {
   const invested = (r: AnnualRow) => (r.equity !== null ? r.equity + (r.debt ?? 0) - (r.cash ?? 0) : null);
   const roic = (r: AnnualRow, prev?: AnnualRow) => {
     if (isFinancial || r.operating_income === null) return null;
+    // Capitaux propres négatifs ou nuls (rachats massifs) : le ratio n'a pas de sens, on ne le calcule pas.
+    if (r.equity === null || r.equity <= 0 || (prev && prev.equity !== null && prev.equity <= 0)) return null;
     const ic = avg([invested(r), prev ? invested(prev) : null]);
     return ic && ic > 0 ? (r.operating_income * (1 - taxRate(r))) / ic : null;
   };
-  const roe = (r: AnnualRow, prev?: AnnualRow) => { const e = avg([r.equity, prev?.equity ?? null]); return e && e > 0 && r.net_income !== null ? r.net_income / e : null; };
+  const roe = (r: AnnualRow, prev?: AnnualRow) => {
+    if (r.equity === null || r.equity <= 0 || (prev && prev.equity !== null && prev.equity <= 0)) return null;
+    const e = avg([r.equity, prev?.equity ?? null]); return e && e > 0 && r.net_income !== null ? r.net_income / e : null;
+  };
   const pairs = a.map((r, i) => [r, a[i - 1]] as const).slice(-5);
   let up = 0, cmp = 0;
   for (let i = Math.max(1, n - 5); i < n; i++) if (a[i].revenue !== null && a[i - 1].revenue !== null) { cmp++; if (a[i].revenue! > a[i - 1].revenue!) up++; }
@@ -266,5 +271,6 @@ export function computeMetrics(f: Fundamentals, isFinancial: boolean): Metrics {
   };
 }
 
-/** Codes SIC 6000-6799 : banques, assurances, sociétés financières — ROIC et marges opérationnelles non pertinents. */
-export const isFinancialSic = (sic: string | number | null | undefined) => { const n = Number(sic); return n >= 6000 && n <= 6799; };
+/** Codes SIC 6000-6399 : banques, crédit, courtage de titres, assureurs — bilans où ROIC et marge opérationnelle ne sont pas pertinents.
+ *  Les courtiers d'assurance (64xx), l'immobilier (65xx) et les holdings/REIT (67xx) restent analysés comme des entreprises industrielles. */
+export const isFinancialSic = (sic: string | number | null | undefined) => { const n = Number(sic); return n >= 6000 && n <= 6399; };

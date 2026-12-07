@@ -84,6 +84,15 @@ describe("extraction XBRL", () => {
     expect(m.roe).not.toBeNull();
     expect(isFinancialSic("6022")).toBe(true);
     expect(isFinancialSic("3571")).toBe(false);
+    expect(isFinancialSic("6411")).toBe(false); // courtier d'assurance
+  });
+  it("capitaux propres négatifs : ni ROIC ni ROE", () => {
+    const g = extractFundamentals(fixture())!;
+    g.annual = g.annual.map((r) => ({ ...r, equity: -50 }));
+    const m = computeMetrics(g, false);
+    expect(m.roic).toBeNull();
+    expect(m.roic_avg_5y).toBeNull();
+    expect(m.roe).toBeNull();
   });
   it("aucune donnée exploitable → null, pas de valeur inventée", () => {
     expect(extractFundamentals({ cik: 2, entityName: "Vide", facts: { dei: {} } })).toBeNull();

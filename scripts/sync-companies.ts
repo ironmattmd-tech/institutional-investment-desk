@@ -19,6 +19,7 @@ import { aggregate, resolveActiveFilings, type FilingRec, type HoldingRec, type 
 import { computeConviction, summarize } from "../src/conviction.ts";
 
 const DRY = process.argv.includes("--dry-run");
+const FORCE = process.argv.includes("--refresh-facts"); // recalcul complet (après une évolution des métriques)
 const MIN_WEIGHT = 0.01;
 const FACTS_MAX_AGE_DAYS = 30;
 const startedAt = new Date().toISOString();
@@ -164,7 +165,7 @@ for (const cik of companiesCiks) {
   const old = existing.get(cik);
   const fin = isFinancialSic(sub.profile.sic);
   const hash = sha([mt.ticker, sub.profile, c]);
-  const needFacts = !old?.facts_retrieved_at || old.last_filing_accession !== sub.lastReport || Date.now() - Date.parse(old.facts_retrieved_at) > FACTS_MAX_AGE_DAYS * 86_400_000;
+  const needFacts = FORCE || !old?.facts_retrieved_at || old.last_filing_accession !== sub.lastReport || Date.now() - Date.parse(old.facts_retrieved_at) > FACTS_MAX_AGE_DAYS * 86_400_000;
   let factsCols: Record<string, unknown> = {};
   let status = "ok", note: string | null = null;
   if (needFacts) {

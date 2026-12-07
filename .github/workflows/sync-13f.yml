@@ -9,6 +9,10 @@ on:
         description: "Ne rien écrire en base"
         type: boolean
         default: false
+      refresh_facts:
+        description: "Retélécharger tous les fondamentaux XBRL (recalcul des métriques)"
+        type: boolean
+        default: false
       skip_13f:
         description: "Sauter la collecte 13F (sociétés seulement)"
         type: boolean
@@ -44,7 +48,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Fiches sociétés (OpenFIGI + SEC companyfacts / submissions)
         if: ${{ !cancelled() }}
-        run: npx tsx scripts/sync-companies.ts ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: npx tsx scripts/sync-companies.ts ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.refresh_facts && '--refresh-facts' || '' }}
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           OPENFIGI_API_KEY: ${{ secrets.OPENFIGI_API_KEY }}
