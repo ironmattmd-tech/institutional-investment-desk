@@ -73,6 +73,7 @@ jobs:
           if [ -z "$URL" ]; then echo "::warning::URL workers.dev non trouvée dans la sortie de déploiement"; exit 0; fi
           echo "URL : $URL" | tee -a "$GITHUB_STEP_SUMMARY"
           curl -fsS --retry 12 --retry-delay 10 --retry-all-errors "$URL/api/v1/health" | tee -a "$GITHUB_STEP_SUMMARY"
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/v1/stocks")
+          # Le secret crée une nouvelle version du Worker : on laisse le temps à la propagation.
+          for i in $(seq 1 18); do CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/v1/stocks"); [ "$CODE" = "401" ] && break; sleep 10; done
           echo "GET /api/v1/stocks sans session : HTTP $CODE" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -n "${{ secrets.DESK_PASSWORD != '' && 'x' || '' }}" ] && [ "$CODE" != "401" ]; then echo "::error::le site devrait être protégé"; exit 1; fi
