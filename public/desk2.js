@@ -484,104 +484,32 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
   const SYN = [['investors', 'smart'], ['smart', 'stocks'], ['stocks', 'stock'], ['stock', 'compare'], ['feed', 'signals'], ['signals', 'smart'], ['signals', 'stock'], ['overview', 'investors'], ['dataengine', 'overview'], ['feed', 'stock'], ['compare', 'stocks']];
   const hubStats = {};
   let hubLoading = false;
-  // Cerveau vu de profil (avant à gauche). Les sections sont placées sur les aires correspondantes.
-  const BRAIN = {
-    cortex: 'M262 440 C215 380 220 260 300 200 C370 140 480 105 600 108 C730 110 860 150 935 230 C990 290 1000 380 960 440 C935 475 890 488 850 480 C800 470 760 478 720 500 C660 535 560 545 490 520 C445 505 425 475 430 450 C400 470 330 480 262 440 Z',
-    cerebellum: 'M752 486 C800 462 930 456 970 484 C998 530 962 592 880 598 C800 602 752 562 752 486 Z',
-    stem: 'M716 480 C730 540 728 590 708 640 C718 656 746 662 762 650 C772 600 786 548 806 480 Z',
-    sylvian: 'M440 452 C520 410 600 392 690 350',
-    central: 'M646 110 C632 170 650 200 628 250 C610 292 626 320 600 372',
-    pos: { overview: [452, 196], investors: [720, 176], smart: [858, 268], stocks: [318, 322], compare: [420, 386], stock: [918, 392], feed: [560, 470], signals: [700, 410], dataengine: [862, 532] },
-  };
-  // Silhouette « icône » : contour lissé avec des bosses régulières (circonvolutions) et des sillons
-  // qui partent des creux vers l'intérieur. Calculée une fois.
-  let brainShape = null;
-  function shape() {
-    if (brainShape) return brainShape;
-    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), el = document.createElementNS(NS, 'path');
-    svg.style.cssText = 'position:absolute;width:0;height:0;visibility:hidden'; el.setAttribute('d', BRAIN.cortex); svg.appendChild(el); document.body.appendChild(svg);
-    const L = el.getTotalLength(), N = 420, pts = [];
-    for (let i = 0; i < N; i++) { const p = el.getPointAtLength((i / N) * L), q = el.getPointAtLength(((i + 1) / N) * L); pts.push({ x: p.x, y: p.y, tx: q.x - p.x, ty: q.y - p.y }); }
-    svg.remove();
-    const A = 0.0, B = 0.70, BUMPS = 15, amp = 13; // bosses sur l'avant, le dessus et l'arrière
-    const out = [], valleys = [];
-    pts.forEach((p, i) => {
-      const f = i / N, n = Math.hypot(p.tx, p.ty) || 1, nx = p.ty / n, ny = -p.tx / n; // normale extérieure (sens horaire)
-      let off = 0;
-      if (f > A && f < B) { const u = (f - A) / (B - A), w = Math.sin(Math.PI * u) ** 0.35; off = amp * w * (Math.abs(Math.sin(Math.PI * u * BUMPS)) - 0.5); }
-      else if (f >= 0.76 && f < 0.93) { const u = (f - 0.76) / 0.17; off = 6 * Math.sin(Math.PI * u) * (Math.abs(Math.sin(Math.PI * u * 4)) - 0.5); }
-      out.push([p.x + nx * off, p.y + ny * off]);
-      if (f > A + 0.04 && f < B - 0.03) { const u = (f - A) / (B - A), k = u * BUMPS; if (Math.abs(k - Math.round(k)) < 0.5 / N * BUMPS / (B - A) * 1.01) valleys.push({ x: p.x + nx * off, y: p.y + ny * off, nx: -nx, ny: -ny, tx: p.tx / n, ty: p.ty / n }); }
-    });
-    const outline = 'M' + out.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z';
-    let sd = 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    const sulci = valleys.map((v, i) => { const len = 38 + rnd() * 34, curl = (i % 2 ? 1 : -1) * (14 + rnd() * 12);
-      const ex = v.x + v.nx * len + v.tx * curl, ey = v.y + v.ny * len + v.ty * curl, cx = v.x + v.nx * len * 0.6, cy = v.y + v.ny * len * 0.6;
-      return `M${v.x.toFixed(1)} ${v.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`; }).join('');
-    return (brainShape = { outline, sulci });
-  }
-  // Rendu lumineux du cerveau, peint une seule fois dans un canevas puis affiché comme image fixe :
-  // la lueur ne coûte rien ensuite, seuls les influx (SVG) bougent.
-  const VB = { x: 160, y: 84, w: 1060, h: 600 };
-  let brainImg = null;
-  function brainImage() {
-    if (brainImg) return brainImg;
-    const SH = shape(), K = 2, cv = document.createElement('canvas'); cv.width = VB.w * K; cv.height = VB.h * K;
-    const c = cv.getContext('2d'); c.setTransform(K, 0, 0, K, -VB.x * K, -VB.y * K);
-    const cortex = new Path2D(SH.outline), cereb = new Path2D(BRAIN.cerebellum), stem = new Path2D(BRAIN.stem);
-    const glow = (blur, col) => { c.shadowBlur = blur * K; c.shadowColor = col; };
-    const body = (path, a) => { const g = c.createRadialGradient(560, 300, 40, 600, 360, 520); g.addColorStop(0, `rgba(30,120,240,${0.42 * a})`); g.addColorStop(0.6, `rgba(12,55,150,${0.38 * a})`); g.addColorStop(1, `rgba(6,24,80,${0.45 * a})`);
-      glow(0, 'transparent'); c.fillStyle = '#04102A'; c.fill(path); c.fillStyle = g; c.fill(path); };
-    const edge = (path) => { glow(26, 'rgba(60,190,255,.9)'); c.strokeStyle = 'rgba(120,220,255,.9)'; c.lineWidth = 2.2; c.stroke(path); glow(6, 'rgba(160,235,255,1)'); c.strokeStyle = 'rgba(210,245,255,.9)'; c.lineWidth = 1; c.stroke(path); };
-    const lines = (d, clip) => { c.save(); c.clip(clip); const p = new Path2D(d); c.lineCap = 'round'; c.lineJoin = 'round';
-      glow(12, 'rgba(50,170,255,.95)'); c.strokeStyle = 'rgba(60,170,255,.55)'; c.lineWidth = 3.2; c.stroke(p);
-      glow(4, 'rgba(170,240,255,1)'); c.strokeStyle = 'rgba(185,240,255,.9)'; c.lineWidth = 1.2; c.stroke(p); c.restore(); };
-    body(stem, 0.8); edge(stem);
-    body(cereb, 0.9); lines(Array.from({ length: 13 }, (_, i) => `M745 ${494 + i * 8} Q${800 + i * 2} ${468 + i * 8} 860 ${464 + i * 9} T995 ${496 + i * 6}`).join(''), cereb); edge(cereb);
-    body(cortex, 1); lines(gyri(SH.outline), cortex); lines(BRAIN.sylvian + 'M646 110 C632 170 650 200 628 250 C610 292 626 320 600 372', cortex); edge(cortex);
-    return (brainImg = cv.toDataURL('image/png'));
-  }
-  // Sillons : lignes de courant qui suivent la courbure du crâne, avec méandres, espacées régulièrement.
-  function gyri(outline) {
-    const ctx = document.createElement('canvas').getContext('2d'), cortex = new Path2D(outline), inside = (x, y) => ctx.isPointInPath(cortex, x, y);
-    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const h = (x, y) => { const t = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return t - Math.floor(t); }, sm = (t) => t * t * (3 - 2 * t);
-    const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = sm(x - i), fy = sm(y - j), a = h(i, j), b = h(i + 1, j), cc = h(i, j + 1), d = h(i + 1, j + 1); return (a + (b - a) * fx + (cc - a) * fy + (a - b - cc + d) * fx * fy) * 2 - 1; };
-    const CX = 620, CY = 760, CELL = 7, occ = new Map();
-    const free = (x, y, own) => { const i = Math.floor(x / CELL), j = Math.floor(y / CELL); for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const o = occ.get(`${i + di},${j + dj}`); if (o !== undefined && o !== own) return false; } return true; };
-    const dir = (x, y, t, ph) => Math.atan2(y - CY, (x - CX) * 0.9) + Math.PI / 2 + 1.0 * noise(x / 80, y / 80) + 0.75 * Math.sin(t / 6 + ph);
-    const seeds = []; for (let y = 100; y < 560; y += 11) for (let x = 140; x < 1010; x += 11) seeds.push([x + rnd() * 9, y + rnd() * 9]);
-    seeds.sort(() => rnd() - 0.5);
-    const out = [];
-    seeds.forEach(([sx, sy], id) => {
-      if (!inside(sx, sy) || !free(sx, sy, -1)) return;
-      const ph = rnd() * 6.28, max = 18 + rnd() * 36, pts = [[sx, sy]];
-      for (const sg of [1, -1]) { let x = sx, y = sy; for (let t = 1; t < max; t++) { const a = dir(x, y, t * sg, ph) + (sg < 0 ? Math.PI : 0), nx = x + 3 * Math.cos(a), ny = y + 3 * Math.sin(a); if (!inside(nx, ny) || !free(nx, ny, id)) break; x = nx; y = ny; sg > 0 ? pts.push([x, y]) : pts.unshift([x, y]); } }
-      if (pts.length < 7) return;
-      pts.forEach(([x, y]) => occ.set(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`, id));
-      out.push('M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L'));
-    });
-    return out.join('');
-  }
   function hubSvg() {
-    const P = BRAIN.pos, pt = (v) => ({ x: P[v][0], y: P[v][1] });
+    const W = 1200, H = 760, cx = W / 2, cy = H / 2 + 6, rx = 440, ry = 270;
+    const pos = {};
+    HUB.forEach((n, i) => { const a = -Math.PI / 2 + (i / HUB.length) * Math.PI * 2; pos[n.v] = { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }; });
+    // Neurones de fond : positions déterministes.
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const neu = Array.from({ length: 70 }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.6 + rnd() * 1.6, d: rnd() * 3 }));
+    const near = neu.flatMap((a, i) => neu.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 95).map((b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(127,182,255,.07)"/>`)).join('');
     const curve = (a, b, bend) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y; return `M${a.x},${a.y} Q${mx - dy * bend},${my + dx * bend} ${b.x},${b.y}`; };
-    const links = [...SYN, ['overview', 'stocks'], ['investors', 'signals'], ['feed', 'compare'], ['smart', 'stock'], ['dataengine', 'stock'], ['overview', 'smart']];
-    const paths = links.map(([a, b], i) => `<path id="hp${i}" class="hl syn" data-a="${a}" data-b="${b}" d="${curve(pt(a), pt(b), i % 2 ? 0.16 : -0.16)}"><animate attributeName="stroke-opacity" values=".18;.18;.9;.18" keyTimes="0;.7;.8;1" dur="${5 + (i * 1.7) % 6}s" begin="${(i * 0.9) % 5}s" repeatCount="indefinite"/></path>`).join('');
-    const pulses = links.map((_, i) => `<circle r="2.6" class="pulse"><animateMotion dur="${2.6 + (i % 5) * 0.7}s" begin="-${(i * 0.53) % 3}s" repeatCount="indefinite" keyPoints="${i % 2 ? '1;0' : '0;1'}" keyTimes="0;1" calcMode="linear"><mpath href="#hp${i}"/></animateMotion></circle>`).join('');
-    // Constellation de fond (fixe).
-    let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    const stars = Array.from({ length: 70 }, () => ({ x: VB.x + rnd() * VB.w, y: VB.y + rnd() * VB.h, r: 1 + rnd() * 3.2 }));
-    const web = stars.flatMap((a, i) => stars.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 120).map((b) => `M${a.x.toFixed(0)} ${a.y.toFixed(0)}L${b.x.toFixed(0)} ${b.y.toFixed(0)}`)).join('');
-    const nodes = HUB.map((n) => { const p = pt(n.v), st = hubStats[n.v], left = p.x < 600, tx = left ? -22 : 22, anchor = left ? 'end' : 'start';
-      return `<g class="hn" data-v="${n.v}" style="--c:${n.c}" transform="translate(${p.x},${p.y})" tabindex="0" role="link" aria-label="${esc(n.l)}">
-<circle class="halo" r="46"/><circle r="15" fill="rgba(4,16,42,.55)" stroke="${n.c}" stroke-opacity=".7"/><circle class="disc" r="6.5"/>
-<text class="lbl" x="${tx}" y="-2" style="text-anchor:${anchor}">${esc(n.l)}</text><text class="${st ? 'st' : 'sub'}" x="${tx}" y="16" style="text-anchor:${anchor}">${esc(st || n.sub)}</text></g>`; }).join('');
-    return `<svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" role="navigation" aria-label="Sections du desk">
-<defs><radialGradient id="hnGlow"><stop offset="0" stop-color="#9FE3FF" stop-opacity=".25"/><stop offset="1" stop-color="#9FE3FF" stop-opacity="0"/></radialGradient></defs>
-<path d="${web}" stroke="rgba(130,140,255,.16)" stroke-width="1" fill="none"/>${stars.map((s) => `<circle cx="${s.x.toFixed(0)}" cy="${s.y.toFixed(0)}" r="${s.r.toFixed(1)}" fill="rgba(140,150,255,${(0.25 + s.r / 10).toFixed(2)})"/>`).join('')}
-<image href="${brainImage()}" x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}"/>
-${paths}${pulses}${nodes}</svg>`;
+    const core = { x: cx, y: cy };
+    const radial = HUB.map((n, i) => `<path id="hp${i}" class="hl flow" data-a="${n.v}" d="${curve(pos[n.v], core, 0.12)}"/>`).join('');
+    const pulses = HUB.map((n, i) => `<circle r="2.6" class="pulse"><animateMotion dur="${2.8 + (i % 4) * 0.6}s" begin="-${i * 0.37 + 0.2}s" repeatCount="indefinite"><mpath href="#hp${i}"/></animateMotion></circle>`).join('');
+    const syn = SYN.map(([a, b]) => `<path class="hl syn" data-a="${a}" data-b="${b}" d="${curve(pos[a], pos[b], -0.18)}"/>`).join('');
+    const nodes = HUB.map((n) => { const p = pos[n.v], st = hubStats[n.v]; return `<g class="hn" data-v="${n.v}" style="--c:${n.c}" transform="translate(${p.x},${p.y})" tabindex="0" role="link" aria-label="${esc(n.l)}">
+<circle class="halo" r="70"/><circle class="disc" r="40"/><text class="ico" y="0">${n.ico}</text>
+<text class="lbl" y="66">${esc(n.l)}</text><text class="${st ? 'st' : 'sub'}" y="84">${esc(st || n.sub)}</text></g>`; }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="navigation" aria-label="Centre névralgique">
+<defs><radialGradient id="hnGlow"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="coreG"><stop offset="0" stop-color="#F5C66B" stop-opacity=".35"/><stop offset="1" stop-color="#F5C66B" stop-opacity="0"/></radialGradient><linearGradient id="coreRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+${near}${neu.map((n) => `<circle class="neuron" cx="${n.x}" cy="${n.y}" r="${n.r}" style="animation-delay:${n.d}s"/>`).join('')}
+${syn}${radial}${pulses}
+<g class="core" transform="translate(${cx},${cy})"><circle r="150" fill="url(#coreG)" opacity=".5"/>
+<circle r="86" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.24)" stroke-width="1"/><circle r="85" fill="none" stroke="url(#coreRim)" stroke-width="1.2"/>
+<g transform="translate(-17,-40) scale(.54)" style="color:#F5F5F7"><path d="M32 6 L4 58 M32 6 L60 58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M32 18 L16 48 M32 18 L48 48" stroke="#F5C66B" stroke-width="2.6" stroke-linecap="round" fill="none"/></g>
+<text y="24" style="font:600 17px -apple-system,BlinkMacSystemFont,Inter,sans-serif;letter-spacing:-.2px;fill:#F5F5F7">Sillage</text><text y="44" style="font:400 11.5px -apple-system,BlinkMacSystemFont,Inter,sans-serif;fill:rgba(235,235,245,.55)">13F, XBRL et news</text></g>
+${nodes}</svg>`;
   }
   function drawHub() {
     const box = $('hubMap'); box.innerHTML = hubSvg();
