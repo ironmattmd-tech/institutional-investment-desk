@@ -70,8 +70,8 @@ describe("extraction XBRL", () => {
     expect(m.revenue_up_years_5).toBe(5);
     expect(m.op_margin).toBeCloseTo(0.2, 6);
     expect(m.fcf_conversion_5y).toBeCloseTo(1, 6);
-    // ROIC = EBIT × (1 − 21 %) / (500 + 100 − 50)
-    expect(m.roic).toBeCloseTo((rev(2025) * 0.2 * 0.79) / 550, 6);
+    // ROIC = EBIT × (1 − 21 %) / capital employé brut (500 + 100, trésorerie non déduite)
+    expect(m.roic).toBeCloseTo((rev(2025) * 0.2 * 0.79) / 600, 6);
     expect(m.net_debt).toBe(50);
     expect(m.share_cagr_5y).toBeLessThan(0);
     expect(m.latest_quarter!.end).toBe("2026-03-31");
@@ -93,6 +93,36 @@ describe("extraction XBRL", () => {
     expect(m.roic).toBeNull();
     expect(m.roic_avg_5y).toBeNull();
     expect(m.roe).toBeNull();
+  });
+  it("capital employé quasi nul : pas de ROIC explosif", () => {
+    const g = extractFundamentals(fixture())!;
+    g.annual = g.annual.map((r) => ({ ...r, equity: 2, debt: 0 }));
+    const m = computeMetrics(g, false);
+    expect(m.roic).toBeNull();
+    expect(m.roic_avg_5y).toBeNull();
+  });
+  it("split 25:1 détecté dans les republications : BPA et actions ramenés à la base actuelle", () => {
+    const cf = fixture();
+    const usg = cf.facts["us-gaap"];
+    // BPA annuels déposés avant le split ; le 10-Q de nov. 2026 republie T3 2025 et le cumul 9 mois divisés par 25.
+    usg.EarningsPerShareDiluted.units["USD/shares"] = [
+      ...years.map((y) => fy(y, 100 + y - 2019)),
+      q("2025-07-01", "2025-09-30", 84.5, "2025-11-01"), q("2025-07-01", "2025-09-30", 3.38, "2026-11-01"),
+      q("2025-01-01", "2025-09-30", 150, "2025-11-01"), q("2025-01-01", "2025-09-30", 6, "2026-11-01"),
+      q("2026-07-01", "2026-09-30", 3.61, "2026-11-01"),
+    ];
+    const f2 = extractFundamentals(cf)!;
+    expect(f2.splits).toEqual([{ factor: 25, effective_before: "2026-11-01", evidence: 2 }]);
+    expect(f2.annual.at(-1)!.eps_diluted).toBeCloseTo(106 / 25, 6);
+    expect(f2.annual.at(-1)!.shares_diluted).toBe(94 * 25);
+    expect(f2.quarters.find((x) => x.end === "2025-09-30")!.eps_diluted).toBe(3.38);
+    // croissance du BPA inchangée : les deux bornes sont ajustées du même facteur
+    expect(computeMetrics(f2, false).eps_cagr_5y).toBeCloseTo((106 / 101) ** (1 / 5) - 1, 6);
+  });
+  it("une seule période divergente ne suffit pas à déclarer un split", () => {
+    const cf = fixture();
+    cf.facts["us-gaap"].EarningsPerShareDiluted.units["USD/shares"].push(q("2025-07-01", "2025-09-30", 2, "2025-11-01"), q("2025-07-01", "2025-09-30", 1, "2026-11-01"));
+    expect(extractFundamentals(cf)!.splits).toEqual([]);
   });
   it("aucune donnée exploitable → null, pas de valeur inventée", () => {
     expect(extractFundamentals({ cik: 2, entityName: "Vide", facts: { dei: {} } })).toBeNull();

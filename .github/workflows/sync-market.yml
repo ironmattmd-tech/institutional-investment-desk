@@ -10,6 +10,10 @@ on:
         description: "Ne rien écrire en base"
         type: boolean
         default: false
+      refetch_news:
+        description: "Remplacer les 30 derniers jours d'actualités (après un changement du filtre de pertinence)"
+        type: boolean
+        default: false
 
 concurrency: { group: sync-market, cancel-in-progress: false }
 
@@ -28,7 +32,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Synchronisation marché
-        run: npx tsx scripts/sync-market.ts ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: npx tsx scripts/sync-market.ts ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.refetch_news && '--refetch-news' || '' }}
         env:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -7,8 +7,11 @@
 import { createHash } from "node:crypto";
 import { d1, d1File, q, log, sleep } from "./lib.ts";
 import { finnhubSymbol } from "../src/openfigi.ts";
+import { newsRelevant } from "../src/news.ts";
 
 const DRY = process.argv.includes("--dry-run");
+// --refetch-news : remplace les 30 derniers jours d'actualités (après un changement du filtre de pertinence).
+const REFETCH = process.argv.includes("--refetch-news");
 const KEY = process.env.FINNHUB_API_KEY?.trim();
 if (!KEY) { log("FINNHUB_API_KEY absent : collecte marché ignorée (le reste du desk fonctionne sans)."); process.exit(0); }
 const startedAt = new Date().toISOString();
@@ -35,12 +38,14 @@ async function fh<T>(path: string, params: Record<string, string>): Promise<T | 
   problems.push(`Finnhub ${path} ${params.symbol ?? ""} : abandon après 4 tentatives`); return null;
 }
 
-const tickers = (d1(`SELECT ticker FROM companies WHERE conviction_summary_json IS NOT NULL ORDER BY ticker`) as { ticker: string }[]).map((r) => r.ticker);
+const companies = d1(`SELECT ticker, name FROM companies WHERE conviction_summary_json IS NOT NULL ORDER BY ticker`) as { ticker: string; name: string }[];
+const tickers = companies.map((r) => r.ticker);
+const nameOf = new Map(companies.map((r) => [r.ticker, r.name]));
 const lastNews = new Map((d1(`SELECT ticker, MAX(published_at) last FROM news GROUP BY ticker`) as any[]).map((r) => [r.ticker, String(r.last).slice(0, 10)]));
 log(`## Synchro marché (Finnhub) — ${startedAt}\n\n${tickers.length} tickers suivis`);
 
 const out: string[] = [];
-let quotes = 0, newsRows = 0;
+let quotes = 0, newsRows = 0, newsDropped = 0;
 for (const t of tickers) {
   const sym = finnhubSymbol(t);
   const qt = await fh<{ c: number; pc: number; dp: number; t: number }>("/quote", { symbol: sym });
@@ -54,9 +59,13 @@ for (const t of tickers) {
 ON CONFLICT(ticker) DO UPDATE SET price=excluded.price, prev_close=excluded.prev_close, change_pct=excluded.change_pct, quote_time=excluded.quote_time, retrieved_at=excluded.retrieved_at,
   market_cap_usd=COALESCE(excluded.market_cap_usd, quotes.market_cap_usd), shares_outstanding=COALESCE(excluded.shares_outstanding, quotes.shares_outstanding), currency=COALESCE(excluded.currency, quotes.currency), profile_retrieved_at=COALESCE(excluded.profile_retrieved_at, quotes.profile_retrieved_at);`);
   } else if (qt) problems.push(`${t} : cours absent chez Finnhub (symbole ${sym})`);
-  const from = lastNews.get(t) ?? daysAgo(30);
-  const news = await fh<{ id: number; datetime: number; headline: string; source: string; url: string }[]>("/company-news", { symbol: sym, from, to: today });
-  for (const n of (news ?? []).filter((n) => n.url && n.headline).sort((a, b) => b.datetime - a.datetime).slice(0, 15)) {
+  const from = REFETCH ? daysAgo(30) : lastNews.get(t) ?? daysAgo(30);
+  const news = await fh<{ id: number; datetime: number; headline: string; summary?: string; source: string; url: string }[]>("/company-news", { symbol: sym, from, to: today });
+  const usable = (news ?? []).filter((n) => n.url && n.headline);
+  const relevant = usable.filter((n) => newsRelevant(n.headline, n.summary, nameOf.get(t) ?? t, t));
+  newsDropped += usable.length - relevant.length;
+  if (REFETCH && news) out.push(`DELETE FROM news WHERE ticker = ${q(t)} AND published_at >= ${q(from)};`);
+  for (const n of relevant.sort((a, b) => b.datetime - a.datetime).slice(0, 15)) {
     newsRows++;
     const id = `finnhub:${n.id || createHash("sha256").update(n.url).digest("hex").slice(0, 16)}`;
     out.push(`INSERT OR IGNORE INTO news (id, ticker, published_at, headline, publisher, url, retrieved_at, source_id) VALUES (${[id, t, new Date(n.datetime * 1000).toISOString(), n.headline.slice(0, 400), n.source, n.url, startedAt, "finnhub"].map(q).join(", ")});`);
@@ -82,7 +91,7 @@ out.push(`DELETE FROM news WHERE published_at < ${q(daysAgo(120))};`);
 const status = quotes === 0 ? "error" : problems.length ? "partial" : "success";
 out.push(`UPDATE sources SET status = 'connected' WHERE id = 'finnhub';`);
 out.push(`INSERT INTO sync_runs (id, source_id, job_name, started_at, finished_at, status, source_period, records_seen, records_inserted, records_updated, error_message) VALUES (${[`sync-market-${startedAt}`, "finnhub", "sync-market", startedAt, new Date().toISOString(), status, today, tickers.length, newsRows, quotes, problems.length ? problems.slice(0, 20).join(" | ").slice(0, 1800) : null].map(q).join(", ")});`);
-log(`- appels Finnhub : ${calls} · cours : ${quotes}/${tickers.length} · actualités reçues : ${newsRows} · dates de résultats : ${calRows} · statut : **${status}**`);
+log(`- appels Finnhub : ${calls} · cours : ${quotes}/${tickers.length} · actualités retenues : ${newsRows} (écartées hors sujet : ${newsDropped}) · dates de résultats : ${calRows} · statut : **${status}**`);
 if (problems.length) log(`\n### Points signalés\n${problems.slice(0, 40).map((p) => `- ${p}`).join("\n")}`);
 if (DRY) { log("\n(--dry-run : rien n'est écrit en base)"); process.exit(0); }
 d1File("sync-market.sql", out);

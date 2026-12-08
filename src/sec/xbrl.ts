@@ -110,8 +110,56 @@ export interface Fundamentals {
   quarters: { end: string; revenue: number | null; net_income: number | null; eps_diluted: number | null; derived_q4: boolean }[];
   ttm: { as_of: string; basis: "FY" | "FY+YTD"; revenue: number | null; operating_income: number | null; net_income: number | null; cfo: number | null; capex: number | null; fcf: number | null } | null;
   concepts_used: Record<string, string[]>;
+  splits: SplitEvent[];                     // splits détectés ; BPA et nombres d'actions sont ramenés à la base actuelle
   last_filed: string | null;
 }
+
+export interface SplitEvent { factor: number; effective_before: string; evidence: number }
+
+const SPLIT_RATIOS = [1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100];
+const snapRatio = (r: number) => {
+  const inv = r < 1, x = inv ? 1 / r : r;
+  const s = SPLIT_RATIOS.find((k) => Math.abs(x / k - 1) < 0.03);
+  return s ? (inv ? 1 / s : s) : null;
+};
+
+/**
+ * Splits détectés dans les dépôts eux-mêmes : après un split, la société republie le BPA des périodes passées
+ * divisé par le ratio. Pour une même période, deux dépôts successifs dont les BPA diffèrent d'un ratio usuel
+ * (2, 3, 4, 5, 10, 20, 25…) signalent un split, à condition qu'au moins deux périodes distinctes le confirment.
+ * effective_before = premier dépôt publiant les valeurs ajustées : toute valeur par action déposée avant doit être ajustée.
+ */
+export function detectSplits(cf: CompanyFacts, tax: Tax, currency: string | null): SplitEvent[] {
+  const cands: { factor: number; first_new: string }[] = [];
+  for (const concept of CONCEPTS.eps_diluted[tax]) {
+    const units = cf.facts[tax]?.[concept]?.units;
+    if (!units) continue;
+    const uk = unitKey(units, "perShare", currency);
+    if (!uk) continue;
+    const groups = new Map<string, XbrlFact[]>();
+    for (const f of units[uk]) if (typeof f.val === "number" && f.start) (groups.get(`${f.start}|${f.end}`) ?? groups.set(`${f.start}|${f.end}`, []).get(`${f.start}|${f.end}`)!).push(f);
+    for (const arr of groups.values()) {
+      arr.sort((a, b) => a.filed.localeCompare(b.filed));
+      for (let i = 1; i < arr.length; i++) {
+        const a = arr[i - 1], b = arr[i];
+        if (a.filed === b.filed || !a.val || !b.val || Math.sign(a.val) !== Math.sign(b.val) || Math.abs(b.val) < 0.05) continue;
+        const k = snapRatio(a.val / b.val);
+        if (k) cands.push({ factor: k, first_new: b.filed });
+      }
+    }
+  }
+  const events: SplitEvent[] = [];
+  for (const c of cands.sort((a, b) => a.first_new.localeCompare(b.first_new))) {
+    const e = events.find((x) => x.factor === c.factor && Math.abs(days(x.effective_before, c.first_new)) < 400);
+    if (e) e.evidence++;
+    else events.push({ factor: c.factor, effective_before: c.first_new, evidence: 1 });
+  }
+  return events.filter((e) => e.evidence >= 2);
+}
+
+/** Facteur cumulé des splits postérieurs à une date de dépôt (BPA ÷ facteur, nombre d'actions × facteur). */
+const splitFactor = (splits: SplitEvent[], filed: string | undefined) =>
+  filed ? splits.filter((e) => filed < e.effective_before).reduce((p, e) => p * e.factor, 1) : 1;
 
 export function extractFundamentals(cf: CompanyFacts, maxYears = 11): Fundamentals | null {
   const tax = pickTaxonomy(cf);
@@ -120,6 +168,7 @@ export function extractFundamentals(cf: CompanyFacts, maxYears = 11): Fundamenta
   const flowKeys = ["revenue", "operating_income", "pretax_income", "income_tax", "net_income", "eps_diluted", "cfo", "capex", "dividends", "buybacks", "shares_diluted"];
   const stockKeys = ["equity", "cash", "debt_total", "debt_noncurrent", "debt_current"];
   const used: Record<string, Set<string>> = {};
+  const splits = detectSplits(cf, tax, currency);
   const annual: Record<string, Map<string, Point>> = {};
   for (const k of flowKeys) annual[k] = new Map([...collect(cf, tax, k, currency, isAnnualDuration).values()].map((p) => [p.end, p]));
   // Exercices = fins de période annuelles du CA ou, à défaut, du résultat net.
@@ -133,13 +182,15 @@ export function extractFundamentals(cf: CompanyFacts, maxYears = 11): Fundamenta
     const g = (k: string) => v(near(annual[k], end), k);
     const s = (k: string) => v(near(instants[k], end), k);
     const cfo = g("cfo"), capex = g("capex");
+    const epsP = near(annual.eps_diluted, end), shP = near(annual.shares_diluted, end);
+    const eps = g("eps_diluted"), sh = g("shares_diluted");
     let debt = s("debt_total");
     if (debt === null) { const nc = s("debt_noncurrent"), c = s("debt_current"); debt = nc === null && c === null ? null : (nc ?? 0) + (c ?? 0); }
     const src = near(annual.revenue, end) ?? near(annual.net_income, end);
     return {
       fy_end: end, revenue: g("revenue"), operating_income: g("operating_income"), pretax_income: g("pretax_income"), income_tax: g("income_tax"),
-      net_income: g("net_income"), eps_diluted: g("eps_diluted"), cfo, capex, fcf: cfo !== null && capex !== null ? cfo - Math.abs(capex) : null,
-      dividends: g("dividends"), buybacks: g("buybacks"), shares_diluted: g("shares_diluted"),
+      net_income: g("net_income"), eps_diluted: eps === null ? null : eps / splitFactor(splits, epsP?.filed), cfo, capex, fcf: cfo !== null && capex !== null ? cfo - Math.abs(capex) : null,
+      dividends: g("dividends"), buybacks: g("buybacks"), shares_diluted: sh === null ? null : sh * splitFactor(splits, shP?.filed),
       equity: s("equity"), cash: s("cash"), debt, filed: src?.filed ?? null, accn: src?.accn ?? null,
     };
   });
@@ -164,7 +215,7 @@ export function extractFundamentals(cf: CompanyFacts, maxYears = 11): Fundamenta
   }
   const quarters = [...qEnds].sort().slice(-8).map((end) => ({
     end, revenue: qm.revenue.get(end)?.val ?? null, net_income: qm.net_income.get(end)?.val ?? null,
-    eps_diluted: derived.has(end) ? null : qm.eps_diluted.get(end)?.val ?? null, derived_q4: derived.has(end),
+    eps_diluted: derived.has(end) || !qm.eps_diluted.get(end) ? null : qm.eps_diluted.get(end)!.val / splitFactor(splits, qm.eps_diluted.get(end)!.filed), derived_q4: derived.has(end),
   }));
 
   // TTM = dernier exercice + cumul de l'exercice en cours − cumul équivalent de l'exercice précédent.
@@ -194,7 +245,7 @@ export function extractFundamentals(cf: CompanyFacts, maxYears = 11): Fundamenta
 
   return {
     taxonomy: tax, currency, entity_name: cf.entityName, annual: rows, quarters, ttm,
-    concepts_used: Object.fromEntries(Object.entries(used).map(([k, s]) => [k, [...s]])),
+    concepts_used: Object.fromEntries(Object.entries(used).map(([k, s]) => [k, [...s]])), splits,
     last_filed: rows.map((r) => r.filed).filter(Boolean).sort().at(-1) ?? null,
   };
 }
@@ -224,13 +275,18 @@ export function computeMetrics(f: Fundamentals, isFinancial: boolean): Metrics {
   const last5 = a.slice(-5);
   const opm = (r: AnnualRow) => div(r.operating_income, r.revenue);
   const taxRate = (r: AnnualRow) => { const t = div(r.income_tax, r.pretax_income); return t === null ? 0.21 : Math.min(0.35, Math.max(0, t)); };
-  const invested = (r: AnnualRow) => (r.equity !== null ? r.equity + (r.debt ?? 0) - (r.cash ?? 0) : null);
+  // Capital employé brut (capitaux propres + dette, trésorerie non déduite) : une trésorerie proche de la somme
+  // capitaux propres + dette rendait le dénominateur quasi nul et le ratio absurde (Fortinet : 518 %). Choix prudent :
+  // le ROIC des sociétés très liquides est sous-estimé plutôt qu'explosé.
+  const invested = (r: AnnualRow) => (r.equity !== null ? r.equity + (r.debt ?? 0) : null);
   const roic = (r: AnnualRow, prev?: AnnualRow) => {
     if (isFinancial || r.operating_income === null) return null;
     // Capitaux propres négatifs ou nuls (rachats massifs) : le ratio n'a pas de sens, on ne le calcule pas.
     if (r.equity === null || r.equity <= 0 || (prev && prev.equity !== null && prev.equity <= 0)) return null;
     const ic = avg([invested(r), prev ? invested(prev) : null]);
-    return ic && ic > 0 ? (r.operating_income * (1 - taxRate(r))) / ic : null;
+    // Capital employé inférieur à 5 % du CA : base trop étroite pour un ratio interprétable.
+    if (!ic || ic <= 0 || (r.revenue !== null && ic < 0.05 * r.revenue)) return null;
+    return (r.operating_income * (1 - taxRate(r))) / ic;
   };
   const roe = (r: AnnualRow, prev?: AnnualRow) => {
     if (r.equity === null || r.equity <= 0 || (prev && prev.equity !== null && prev.equity <= 0)) return null;
