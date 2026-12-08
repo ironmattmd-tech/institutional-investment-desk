@@ -111,7 +111,7 @@
     const [v, arg] = h.split('/');
     if (v === 'action' && arg) { closeDrawer(); showView('stock'); if (current !== arg.toUpperCase()) renderStock(arg.toUpperCase()); return; }
     if (v && document.querySelector(`#nav button[data-view="${v}"]`)) showView(v);
-    else if (!v) showView('overview');
+    else if (!v) showView('hub');
   }
   const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   const openView = (id) => go('#/' + id);
@@ -138,6 +138,8 @@
     if (!routing) { const want = v === 'stock' && current ? '#/action/' + current : '#/' + v; if (location.hash !== want) history.pushState(null, '', want); }
     if (v === 'stocks') renderStocks();
     if (v === 'compare') renderCompare();
+    document.body.classList.toggle('onhub', v === 'hub');
+    if (v === 'hub') renderHub();
     if (v === 'feed') renderFeed();
     if (v === 'signals') renderSignals();
     if (v === 'stock' && !current) renderStock(null);
@@ -464,6 +466,73 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     $('sigSearch').addEventListener('input', (e) => { sg.q = e.target.value; if (sigData) drawSignals(); });
     $('sigBody').addEventListener('click', (e) => { const g = e.target.closest('g[data-ticker]'); if (g) window.openStock(g.dataset.ticker); });
   }
+
+
+  /* ---------- Centre névralgique ---------- */
+  const HUB = [
+    { v: 'overview', ico: '◫', l: 'Vue d’ensemble', sub: 'le desk en un coup d’œil', c: '#FFD866', lobe: 'EXPLORER' },
+    { v: 'investors', ico: '◉', l: 'Gérants', sub: 'portefeuilles 13F', c: '#FFD866', lobe: 'EXPLORER' },
+    { v: 'smart', ico: '⌁', l: 'Smart money', sub: 'convergences', c: '#FFD866', lobe: 'EXPLORER' },
+    { v: 'stocks', ico: '◆', l: 'Screener', sub: 'tri long terme', c: '#7FB6FF', lobe: 'ANALYSER' },
+    { v: 'stock', ico: '◇', l: 'Fiche action', sub: 'fondamentaux SEC', c: '#7FB6FF', lobe: 'ANALYSER' },
+    { v: 'compare', ico: '⇄', l: 'Comparer', sub: '2 à 4 actions', c: '#7FB6FF', lobe: 'ANALYSER' },
+    { v: 'feed', ico: '✦', l: 'Actualités', sub: 'résultats et news', c: '#4FD6A0', lobe: 'SUIVRE' },
+    { v: 'signals', ico: '◈', l: 'News × conviction', sub: 'bullish / bearish', c: '#4FD6A0', lobe: 'SUIVRE' },
+    { v: 'dataengine', ico: '⌘', l: 'Data engine', sub: 'sources et fraîcheur', c: '#A2AEC3', lobe: 'SYSTÈME' },
+  ];
+  const SYN = [['investors', 'smart'], ['smart', 'stocks'], ['stocks', 'stock'], ['stock', 'compare'], ['feed', 'signals'], ['signals', 'smart'], ['signals', 'stock'], ['overview', 'investors'], ['dataengine', 'overview'], ['feed', 'stock'], ['compare', 'stocks']];
+  const hubStats = {};
+  let hubLoading = false;
+  function hubSvg() {
+    const W = 1200, H = 760, cx = W / 2, cy = H / 2 + 6, rx = 440, ry = 270;
+    const pos = {};
+    HUB.forEach((n, i) => { const a = -Math.PI / 2 + (i / HUB.length) * Math.PI * 2; pos[n.v] = { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }; });
+    // Neurones de fond : positions déterministes.
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const neu = Array.from({ length: 70 }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.6 + rnd() * 1.6, d: rnd() * 3 }));
+    const near = neu.flatMap((a, i) => neu.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 95).map((b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(127,182,255,.07)"/>`)).join('');
+    const curve = (a, b, bend) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y; return `M${a.x},${a.y} Q${mx - dy * bend},${my + dx * bend} ${b.x},${b.y}`; };
+    const core = { x: cx, y: cy };
+    const radial = HUB.map((n, i) => `<path id="hp${i}" class="hl flow" data-a="${n.v}" d="${curve(pos[n.v], core, 0.12)}"/>`).join('');
+    const pulses = HUB.map((n, i) => `<circle r="2.6" class="pulse"><animateMotion dur="${2.8 + (i % 4) * 0.6}s" begin="-${i * 0.37 + 0.2}s" repeatCount="indefinite"><mpath href="#hp${i}"/></animateMotion></circle>`).join('');
+    const syn = SYN.map(([a, b]) => `<path class="hl syn" data-a="${a}" data-b="${b}" d="${curve(pos[a], pos[b], -0.18)}"/>`).join('');
+    const nodes = HUB.map((n) => { const p = pos[n.v], st = hubStats[n.v]; return `<g class="hn" data-v="${n.v}" style="--c:${n.c}" transform="translate(${p.x},${p.y})" tabindex="0" role="link" aria-label="${esc(n.l)}">
+<circle class="halo" r="78"/><circle class="disc" r="38"/><text class="ico" y="0">${n.ico}</text>
+<text class="lbl" y="62">${esc(n.l)}</text><text class="${st ? 'st' : 'sub'}" y="80">${esc(st || n.sub)}</text></g>`; }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="navigation" aria-label="Centre névralgique">
+<defs><radialGradient id="hnGlow"><stop offset="0" stop-color="#FFD866" stop-opacity=".28"/><stop offset="1" stop-color="#FFD866" stop-opacity="0"/></radialGradient>
+<radialGradient id="coreG"><stop offset="0" stop-color="#FFF3C4" stop-opacity=".95"/><stop offset=".35" stop-color="#FFD866" stop-opacity=".55"/><stop offset="1" stop-color="#D4AF37" stop-opacity="0"/></radialGradient></defs>
+${near}${neu.map((n) => `<circle class="neuron" cx="${n.x}" cy="${n.y}" r="${n.r}" style="animation-delay:${n.d}s"/>`).join('')}
+${syn}${radial}${pulses}
+<g class="core" transform="translate(${cx},${cy})"><circle r="150" fill="url(#coreG)" opacity=".35"/><circle class="r3" r="122"/><circle class="r2" r="100"/><circle class="r1" r="80"/>
+<circle r="62" fill="rgba(4,7,14,.92)" stroke="rgba(255,216,102,.8)" stroke-width="1.5" style="filter:drop-shadow(0 0 18px rgba(255,216,102,.8))"/>
+<text y="-6" style="font:700 15px var(--display);letter-spacing:2.5px;filter:drop-shadow(0 0 8px #FFD866)">DESK</text><text y="14" style="font:8.5px Inter;letter-spacing:1px;fill:#C9B67A">13F · XBRL · NEWS</text></g>
+${nodes}<text x="24" y="30" style="font:600 11px Inter;letter-spacing:4px;fill:#D4AF37;filter:drop-shadow(0 0 6px rgba(212,175,55,.7))">INSTITUTIONAL DESK · CENTRE NÉVRALGIQUE</text><text x="24" y="52" style="font:12px Inter;fill:#8E9BB3">Survole un nœud pour voir ses connexions, clique pour l’ouvrir. Le bouton DESK en haut à gauche ramène ici depuis chaque page.</text></svg>`;
+  }
+  function drawHub() {
+    const box = $('hubMap'); box.innerHTML = hubSvg();
+    box.querySelectorAll('.hn').forEach((g) => {
+      const v = g.dataset.v, lit = (on) => box.querySelectorAll(`.hl[data-a="${v}"],.hl[data-b="${v}"]`).forEach((l) => l.classList.toggle('lit', on));
+      g.addEventListener('mouseenter', () => lit(true)); g.addEventListener('mouseleave', () => lit(false));
+      g.addEventListener('click', () => openView(v));
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter') openView(v); });
+    });
+  }
+  async function renderHub() {
+    drawHub();
+    if (hubLoading) return; hubLoading = true;
+    const fmtN = (n) => new Intl.NumberFormat('fr-FR').format(n);
+    const jobs = [
+      loadUniverse().then((u) => { hubStats.stocks = `${u.count} actions notées`; hubStats.overview = `${u.rows.filter((r) => (r.conviction?.holders_n || 0) >= 3).length} convergences ≥ 3 gérants`; }),
+      api('/api/v1/investors').then((b) => { const n = (b.investors || []).filter((i) => i.in_universe).length; hubStats.investors = `${n} gérants suivis`; }),
+      api('/api/v1/signals?days=7').then((b) => { if (!b.market_data) return; const alert = b.rows.filter((r) => { const net = 3 * (r.bear_imp || 0) + (r.bear_sig || 0); return net >= 3 && convLevel(r.conviction) === 'forte'; }).length; hubStats.signals = `${alert} conviction(s) sous pression · 7 j`; hubStats.feed = `${fmtN(b.coverage?.total || 0)} news sur 7 jours`; }),
+      api('/api/v1/data-status').then((b) => { hubStats.dataengine = `${b.connected_sources} source${b.connected_sources > 1 ? 's' : ''} connectée${b.connected_sources > 1 ? 's' : ''}`; }),
+    ].map((p) => p.catch(() => null));
+    await Promise.all(jobs);
+    hubLoading = false;
+    if (document.body.classList.contains('onhub')) drawHub();
+  }
+  $('hubOrb').addEventListener('click', () => openView('hub'));
 
   /* ---------- Recherche globale + KPI ---------- */
   function bindSearch() {
