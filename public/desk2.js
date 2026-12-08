@@ -404,7 +404,17 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
       if (top) { top.className = 'tiles'; top.innerHTML = b.rows.filter((r) => num(r.score)).sort((p, q) => q.score - p.score).slice(0, 12).map((r) => `<a class="tile" href="#" data-ticker="${esc(r.ticker)}"><div class="top">${L(r.ticker)}<div style="min-width:0"><div class="tk">${esc(r.ticker)}</div><div class="sub">${esc(r.name)}</div></div><span style="margin-left:auto">${C.ring(r.score, { size: 40, stroke: 4 })}</span></div><div class="sub">${(r.conviction?.holders_n || 0)} gérant(s) à ≥ 1 %</div><div class="sub">${r.is_financial ? 'ROE' : 'ROIC'} ${pc(r.is_financial ? r.metrics?.roe_avg_5y : r.metrics?.roic_avg_5y, 0)} · CA ${pc(r.metrics?.revenue_cagr_5y, 0)}/an</div></a>`).join(''); }
       const sec = $('ovSectors');
       if (sec) {
-        const grp = (r) => { const t = (r.sector || '').toLowerCase(); return /semicond|computer|software|prepackaged|electronic|communications equip|data/.test(t) ? 'Technologie' : /bank|insur|credit|financ|invest|broker|security|real estate|reit/.test(t) ? 'Finance & immobilier' : /pharm|biolog|medical|health|surgical|diagnos|labor/.test(t) ? 'Santé' : /retail|eating|apparel|footwear|beverage|food|soap|cigar|hotel|amusement|motor vehicle|toys/.test(t) ? 'Consommation' : /oil|gas|petrol|coal|mining|gold|electric|steel|chemic|aluminum|lumber/.test(t) ? 'Énergie & matériaux' : /rail|air|trucking|transport|machinery|aircraft|construction|engine|ship|waste|refuse/.test(t) ? 'Industrie & transport' : /cable|television|radio|telephone|newspaper|broadcast/.test(t) ? 'Médias & télécoms' : 'Autres'; };
+        const G = [
+          ['Technologie', /semicond|computer|software|prepackaged|electronic|communications equip|data|instrument|measur|circuit|switchgear|x-ray/],
+          ['Services & plateformes', /business services|management consult|equipment rental|engineering, account/],
+          ['Finance & immobilier', /bank|insur|credit|financ|invest|broker|security|real estate|reit|patent|land subdiv/],
+          ['Santé', /pharm|biolog|medical|health|surgical|diagnos|labor|drugs|nursing|outpatient/],
+          ['Consommation', /retail|eating|apparel|garment|footwear|leather|beverage|soft drink|food|grocer|grain|agricult|soap|cigar|hotel|amusement|motor vehicle|motorcycle|toys|video tape|auto rental|educational|child day|furniture/],
+          ['Énergie & matériaux', /oil|gas|petrol|coal|mining|ores|gold|electric|steel|chemic|aluminum|lumber|paint|paperboard|foundr|cement|millwood/],
+          ['Industrie & construction', /rail|air|trucking|transport|machinery|aircraft|construction|contractor|builder|dwellings|engine|ship|waste|refuse|pumps|hardware/],
+          ['Médias & télécoms', /cable|television|radio|telephone|newspaper|broadcast/],
+        ];
+        const grp = (r) => { const t = (r.sector || '').toLowerCase(); return (G.find(([, re]) => re.test(t)) || ['Autres'])[0]; };
         const agg = {}; for (const r of b.rows) { const n = r.conviction?.holders_n || 0; if (n) agg[grp(r)] = (agg[grp(r)] || 0) + n; }
         sec.className = ''; sec.innerHTML = C.donut(Object.entries(agg).sort((p, q) => q[1] - p[1]).map(([l, v]) => ({ l, v })), { fmt: (v) => v + ' lignes', center: Object.values(agg).reduce((p, q) => p + q, 0) });
       }
