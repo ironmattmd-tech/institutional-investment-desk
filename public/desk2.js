@@ -532,7 +532,8 @@ ${nodes}<text x="24" y="34" style="font:700 26px -apple-system,BlinkMacSystemFon
     ].map((p) => p.catch(() => null));
     await Promise.all(jobs);
     hubLoading = false;
-    if (document.body.classList.contains('onhub')) drawHub();
+    // Mise à jour des chiffres sur place : redessiner tout le centre provoquait un flash.
+    document.querySelectorAll('#hubMap .hn').forEach((g) => { const st = hubStats[g.dataset.v], t = g.querySelector('text.st, text.sub'); if (st && t) { t.textContent = st; t.setAttribute('class', 'st'); } });
   }
   $('hubOrb').addEventListener('click', () => openView('hub'));
 
@@ -546,8 +547,6 @@ ${nodes}<text x="24" y="34" style="font:700 26px -apple-system,BlinkMacSystemFon
   }
   function init() {
     bindStocks(); bindCompare(); bindFeed(); bindSignals(); bindSearch();
-    // Halo lumineux qui suit le pointeur sur les cartes.
-    document.addEventListener('pointermove', (e) => { const c = e.target.closest?.('.card'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }, { passive: true });
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('globalSearch').focus(); $('globalSearch').select(); }
       if (e.key === 'Escape') closeDrawer();

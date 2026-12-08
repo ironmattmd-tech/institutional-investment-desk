@@ -227,6 +227,16 @@ body.onhub header.top{background:transparent;border-color:transparent;box-shadow
 .hn .st{font:500 12px var(--display);letter-spacing:0;fill:var(--c)}.hn .sub{font:400 12px var(--display);letter-spacing:0;fill:rgba(235,235,245,.5)}
 .hn .halo{fill:url(#hnGlow)}
 .neuron{fill:rgba(255,255,255,.35)}.pulse{fill:#fff;filter:none}
+
+/* ===== v0.17.2 Stabilité : plus rien ne redessine l'écran en continu (flashs et tremblements) ===== */
+body:before{animation:none!important;filter:none!important;transform:translateZ(0);will-change:auto}
+.view.active,.reveal>*{animation:none!important}
+.hl.flow{animation:none!important}.neuron{animation:none!important;opacity:.5}
+.core .r1,.core .r2,.core .r3,#hubOrb i{animation:none!important}
+.card,.tile,.stat,.btn,.pill,.hn .disc{transition:none!important}
+.card:hover{transform:none}
+.chart .hov{transition:none}.chart .hov:hover{filter:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.pulse{display:none}}
 </style></head>
 <body><div class="app"><aside class="side"><div class="brand">INSTITUTIONAL <span>DESK</span></div><div class="subbrand">RESEARCH · INTELLIGENCE · CAPITAL</div><nav class="nav" id="nav"><button data-view="hub" style="display:none">Centre</button><div class="navlabel">EXPLORER</div><button class="active" data-view="overview"><span class="ico">◫</span>Accueil</button><button data-view="investors"><span class="ico">◉</span>Gérants</button><button data-view="smart"><span class="ico">⌁</span>Smart money</button><div class="navlabel">ANALYSER</div><button data-view="stocks"><span class="ico">◆</span>Screener</button><button data-view="stock"><span class="ico">◇</span>Fiche action</button><button data-view="compare"><span class="ico">⇄</span>Comparer</button><div class="navlabel">SUIVRE</div><button data-view="feed"><span class="ico">✦</span>Actualités &amp; résultats</button><button data-view="signals"><span class="ico">◈</span>News × conviction</button><div class="navlabel">SYSTÈME</div><button data-view="dataengine"><span class="ico">⌘</span>Data engine</button></nav><div class="sidefoot">BUILD 0.17 · collecte automatique<br>SEC 13F · XBRL · Finnhub<br><a href="/logout" class="muted">Se déconnecter</a></div></aside>
 <button id="hubOrb" title="Retour au centre névralgique" aria-label="Retour au centre"><i></i><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L4 58 M32 6 L60 58" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linecap="square"/><path d="M32 18 L16 48 M32 18 L48 48" stroke="#FF8A3D" stroke-width="2.2" fill="none" stroke-linecap="square"/></svg></button><main class="main"><header class="top"><div><div class="eyebrow">Sillage</div><div class="title" id="pageTitle">Vue d’ensemble</div><div class="desc" id="pageDesc">Ce que détiennent les gérants suivis, où ils convergent, et l’état des données.</div></div><div class="topright"><input id="globalSearch" list="globalList" placeholder="Rechercher une action… (Ctrl+K)" autocomplete="off"><datalist id="globalList"></datalist><span class="pill" id="todayPill">—</span><span class="pill status" id="apiStatus" title="État de /api/v1/health">● API : vérification…</span><span class="pill status" id="modeStatus">● Collecte automatique</span><a class="pill" href="/logout" style="text-decoration:none">Déconnexion</a></div></header>

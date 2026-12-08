@@ -10,7 +10,7 @@ describe("GET /api/v1/health", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json<any>();
     expect(body.status).toBe("ok");
-    expect(body.version).toBe("0.17.1");
+    expect(body.version).toBe("0.17.2");
     expect(body.checks.database).toMatchObject({ ok: true, migrated: true });
   });
 
