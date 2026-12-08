@@ -475,6 +475,8 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
   }
   function init() {
     bindStocks(); bindCompare(); bindFeed(); bindSignals(); bindSearch();
+    // Halo lumineux qui suit le pointeur sur les cartes.
+    document.addEventListener('pointermove', (e) => { const c = e.target.closest?.('.card'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }, { passive: true });
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('globalSearch').focus(); $('globalSearch').select(); }
       if (e.key === 'Escape') closeDrawer();
