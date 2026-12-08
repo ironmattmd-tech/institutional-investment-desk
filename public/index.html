@@ -240,10 +240,10 @@ body:before{animation:none!important;filter:none!important;transform:translateZ(
 
 /* ===== v0.18 Accueil : cerveau, marque en haut, état technique en bas ===== */
 #hubMap svg{width:100%;height:auto;max-height:calc(100vh - 150px);display:block;margin:0 auto}
-#hubMap .hl.syn{stroke:#FFD98A;stroke-width:1.6;stroke-opacity:.2;fill:none;stroke-linecap:round}
-#hubMap .hl.lit{stroke:#FFE7B0!important;stroke-opacity:.9!important;stroke-width:2!important}
-#hubMap .pulse{fill:#FFF3D6}
-#hubMap .hn .disc{fill:var(--c);stroke:rgba(255,255,255,.7);stroke-width:1.2}
+#hubMap .hl.syn{stroke:#CFF3FF;stroke-width:1.5;stroke-opacity:.18;fill:none;stroke-linecap:round}
+#hubMap .hl.lit{stroke:#FFFFFF!important;stroke-opacity:.9!important;stroke-width:2!important}
+#hubMap .pulse{fill:#FFFFFF}
+#hubMap .hn .disc{fill:#EAF8FF;stroke:var(--c);stroke-width:2}
 #hubMap .hn:hover .disc{stroke:#fff;stroke-width:2}
 #hubMap .hn .halo{fill:url(#hnGlow);opacity:.0}#hubMap .hn:hover .halo{opacity:1}
 #hubMap .hn .lbl{font:600 15px var(--display);fill:#F5F5F7;paint-order:stroke;stroke:rgba(7,9,15,.85);stroke-width:4px;stroke-linejoin:round}
@@ -255,6 +255,7 @@ body:before{animation:none!important;filter:none!important;transform:translateZ(
 .brandmark b{font:700 30px/1 var(--display);letter-spacing:-.03em}
 .brandmark span{display:block;font:400 13px var(--display);color:var(--muted);margin-top:4px}
 body.onhub .brandmark{display:flex}
+body.onhub:before{background:radial-gradient(55% 55% at 50% 50%,rgba(30,90,200,.28),transparent 70%),radial-gradient(40% 40% at 85% 15%,rgba(90,80,220,.18),transparent 70%)!important}
 /* État technique : en bas, discret */
 .statusbar{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:22px;font:400 11.5px var(--display);color:var(--faint)}
 .statusbar .pill{background:none!important;border:0!important;padding:0!important;font:inherit!important;color:var(--faint)!important;box-shadow:none!important}
