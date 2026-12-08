@@ -59,7 +59,7 @@ export async function stock(env: Env, tickerRaw: string): Promise<Response> {
     env.DB.prepare("SELECT accession_number, form, filing_date, report_date, items, description, url FROM sec_events WHERE cik = ? ORDER BY filing_date DESC, accession_number DESC LIMIT 30").bind(r.cik),
   ];
   if (market) stmts.push(
-    env.DB.prepare("SELECT published_at, headline, publisher, url FROM news WHERE ticker = ? ORDER BY published_at DESC LIMIT 30").bind(ticker),
+    env.DB.prepare("SELECT published_at, headline, publisher, url, direction, impact, topic, rationale FROM news WHERE ticker = ? ORDER BY published_at DESC LIMIT 40").bind(ticker),
     env.DB.prepare("SELECT report_date, hour, fiscal_quarter, fiscal_year, eps_estimate, revenue_estimate, retrieved_at FROM earnings_calendar WHERE ticker = ? AND report_date >= date('now') ORDER BY report_date LIMIT 2").bind(ticker),
   );
   const [classes, events, news, earnings] = await env.DB.batch(stmts);
@@ -89,9 +89,38 @@ export async function feed(env: Env, req: Request): Promise<Response> {
       ORDER BY e.filing_date DESC LIMIT 250`).bind(since),
   ];
   if (market) stmts.push(
-    env.DB.prepare(`SELECT n.published_at, n.headline, n.publisher, n.url, n.ticker, c.name FROM news n JOIN companies c ON c.ticker = n.ticker WHERE n.published_at >= datetime('now', ?) ORDER BY n.published_at DESC LIMIT 300`).bind(since),
+    env.DB.prepare(`SELECT n.published_at, n.headline, n.publisher, n.url, n.ticker, c.name, n.direction, n.impact, n.topic, n.rationale FROM news n JOIN companies c ON c.ticker = n.ticker WHERE n.published_at >= datetime('now', ?) ORDER BY n.published_at DESC LIMIT 400`).bind(since),
     env.DB.prepare(`SELECT e.report_date, e.hour, e.eps_estimate, e.revenue_estimate, e.ticker, c.name FROM earnings_calendar e JOIN companies c ON c.ticker = e.ticker WHERE e.report_date >= date('now') ORDER BY e.report_date, e.ticker LIMIT 200`),
   );
   const [events, news, earnings] = await env.DB.batch(stmts);
   return raw(`{"days":${days},"market_data":${market},"market_notice":${js(marketNotice(env))},"sec_events":${js(events.results)},"news":${market ? js(news.results) : "null"},"upcoming_earnings":${market ? js(earnings.results) : "null"},"sources":${js(SOURCES)}}`);
+}
+
+/**
+ * GET /api/v1/signals?days=30 — actualités classées (INTERPRÉTATION automatique) croisées avec la conviction 13F (FAIT déclaré, calculated).
+ * Une ligne par action ayant au moins une actualité classée sur la période.
+ */
+export async function signals(env: Env, req: Request): Promise<Response> {
+  if (!isProtected(env)) return raw(`{"market_data":false,"market_notice":${js(marketNotice(env))},"rows":[],"news":[]}`);
+  const days = Math.max(1, Math.min(90, Number(new URL(req.url).searchParams.get("days") ?? 30) || 30));
+  const since = `-${days} days`;
+  const [agg, top, cov] = await env.DB.batch([
+    env.DB.prepare(`SELECT n.ticker, c.name, c.conviction_summary_json, c.conviction_json, q.logo_url, q.change_pct,
+        SUM(n.direction = 'bullish' AND n.impact = 'importante') AS bull_imp, SUM(n.direction = 'bullish' AND n.impact = 'significative') AS bull_sig,
+        SUM(n.direction = 'bearish' AND n.impact = 'importante') AS bear_imp, SUM(n.direction = 'bearish' AND n.impact = 'significative') AS bear_sig,
+        SUM(n.impact = 'négligeable' OR n.direction = 'neutre') AS minor, SUM(n.classified_at IS NOT NULL) AS classified, COUNT(*) AS total, MAX(n.published_at) AS last_at
+      FROM news n JOIN companies c ON c.ticker = n.ticker LEFT JOIN quotes q ON q.ticker = n.ticker
+      WHERE n.published_at >= datetime('now', ?) GROUP BY n.ticker HAVING classified > 0`).bind(since),
+    env.DB.prepare(`SELECT n.ticker, n.published_at, n.headline, n.url, n.publisher, n.direction, n.impact, n.topic, n.rationale FROM news n
+      WHERE n.published_at >= datetime('now', ?) AND n.impact IN ('importante', 'significative') AND n.direction IN ('bullish', 'bearish')
+      ORDER BY (n.impact = 'importante') DESC, n.published_at DESC LIMIT 600`).bind(since),
+    env.DB.prepare(`SELECT COUNT(*) AS total, SUM(classified_at IS NOT NULL) AS classified, MAX(classified_at) AS last_classified FROM news WHERE published_at >= datetime('now', ?)`).bind(since),
+  ]);
+  const rows = (agg.results as Record<string, string | number | null>[]).map((r) => {
+    let holders = "null";
+    try { const cj = JSON.parse(String(r.conviction_json ?? "null")); holders = js((cj?.holders ?? []).map((h: any) => ({ name: h.name, weight: h.weight, rank: h.rank, change: h.change }))); } catch { /* bloc absent */ }
+    const { conviction_json: _cj, conviction_summary_json: cs, ...rest } = r;
+    return `${js(rest).slice(0, -1)},"conviction":${frag(cs as string)},"holders":${holders}}`;
+  });
+  return raw(`{"days":${days},"market_data":true,"coverage":${js(cov.results[0])},"method":${js("Sens et poids : classification automatique par un modèle de langage (Llama 3.3 70B, Cloudflare Workers AI) à partir du titre et du résumé Finnhub. Critères écrits dans src/sentiment.ts. C'est une interprétation, elle peut se tromper : lis l'article avant d'en tirer quoi que ce soit.")},"rows":[${rows.join(",")}],"news":${js(top.results)}}`);
 }

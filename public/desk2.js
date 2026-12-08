@@ -139,11 +139,45 @@
     if (v === 'stocks') renderStocks();
     if (v === 'compare') renderCompare();
     if (v === 'feed') renderFeed();
+    if (v === 'signals') renderSignals();
     if (v === 'stock' && !current) renderStock(null);
   }));
   const tickerLink = (t, label) => `<a href="#" data-ticker="${esc(t)}" class="tlink">${esc(label ?? t)}</a>`;
   const bar = (v) => num(v) ? `<span class="pbar"><i style="width:${Math.round(v * 100)}%"></i></span>` : '<span class="muted">—</span>';
   const tag = (t, cls = '') => `<span class="tag ${cls}">${esc(t)}</span>`;
+
+  /* ---------- Actualités classées (INTERPRÉTATION automatique) et conviction ---------- */
+  const DIRL = { bullish: ['▲ BULLISH', 'greenbg'], bearish: ['▼ BEARISH', 'redbg'], neutre: ['● NEUTRE', ''] };
+  const IMPN = { 'importante': 3, 'significative': 2, 'négligeable': 1 };
+  const nBadge = (n) => n.direction
+    ? `${tag(DIRL[n.direction]?.[0] || n.direction, DIRL[n.direction]?.[1] || '')} <span class="nimp nimp${IMPN[n.impact] || 1}" title="Poids de l'information : interprétation automatique (modèle de langage)">${'●'.repeat(IMPN[n.impact] || 1)}${'○'.repeat(3 - (IMPN[n.impact] || 1))} ${esc(n.impact || '')}</span>`
+    : '<span class="tag" title="Pas encore classée par le modèle">NON CLASSÉE</span>';
+  const nItem = (n, withT) => `<div class="feeditem nitem ${n.impact === 'négligeable' || n.direction === 'neutre' ? 'nminor' : ''}">${withT ? `${L(n.ticker, 'sm')} ${tickerLink(n.ticker)} ` : ''}${nBadge(n)}<div style="margin-top:4px"><a href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.headline)}</a></div>${n.rationale ? `<div class="nwhy">${esc(n.rationale)}${n.topic ? ` · <span class="muted">${esc(n.topic)}</span>` : ''}</div>` : ''}<div class="feedmeta">${esc(n.publisher || '')} · ${date(n.published_at)}</div></div>`;
+  const PTS = { 'importante': 3, 'significative': 1, 'négligeable': 0 };
+  const signed = (n) => n.direction === 'bullish' ? PTS[n.impact] || 0 : n.direction === 'bearish' ? -(PTS[n.impact] || 0) : 0;
+  function tally(news) {
+    const t = { bi: 0, bs: 0, ri: 0, rs: 0, minor: 0, nc: 0, net: 0 };
+    for (const n of news) {
+      if (!n.direction) { t.nc++; continue; }
+      if (n.direction === 'bullish' && n.impact === 'importante') t.bi++; else if (n.direction === 'bullish' && n.impact === 'significative') t.bs++;
+      else if (n.direction === 'bearish' && n.impact === 'importante') t.ri++; else if (n.direction === 'bearish' && n.impact === 'significative') t.rs++; else t.minor++;
+      t.net += signed(n);
+    }
+    return t;
+  }
+  /** Règle affichée telle quelle : forte = ≥ 3 gérants à ≥ 1 % ou un gérant à ≥ 10 % ; moyenne = 2 gérants ou un à ≥ 5 %. */
+  const convLevel = (c) => !c || !c.holders_n ? null : (c.holders_n >= 3 || c.max_weight >= 0.10) ? 'forte' : (c.holders_n >= 2 || c.max_weight >= 0.05) ? 'moyenne' : 'faible';
+  const CONV_RULE = 'Conviction forte : au moins 3 gérants suivis à ≥ 1 % du portefeuille, ou un gérant à ≥ 10 %. Moyenne : 2 gérants, ou un à ≥ 5 %. Faible : sinon.';
+  const convTag = (c) => { const l = convLevel(c); return l ? `<span class="tag ${l === 'forte' ? 'goldbg' : l === 'moyenne' ? '' : 'dimbg'}" title="${esc(CONV_RULE)}">CONVICTION ${l.toUpperCase()}</span>` : '<span class="muted">—</span>'; };
+  const sumW = (holders) => (holders || []).reduce((a, h) => a + (h.weight || 0), 0);
+  function reading(level, net) {
+    if (level === 'forte' && net <= -3) return ['À vérifier : informations négatives importantes sur une conviction forte', 'red'];
+    if (level === 'forte' && net >= 3) return ['Les informations vont dans le sens des gérants', 'green'];
+    if (level !== 'forte' && net >= 3) return ['Informations positives, peu de gérants engagés', 'amber'];
+    if (level !== 'forte' && net <= -3) return ['Informations négatives, exposition limitée des gérants', 'muted'];
+    return ['Pas de signal net', 'muted'];
+  }
+  const tallyLine = (t) => `<span class="green">▲ ${t.bi} imp. · ${t.bs} sig.</span> &nbsp; <span class="red">▼ ${t.ri} imp. · ${t.rs} sig.</span> &nbsp; <span class="muted">${t.minor} mineures${t.nc ? ' · ' + t.nc + ' non classées' : ''}</span>`;
 
   /* ---------- Panneau d'aperçu (screener) ---------- */
   function openDrawer(t) {
@@ -300,7 +334,7 @@ ${(conv.small_holders || []).length ? `<div class="feedmeta">Positions symboliqu
 </div>
 <div class="grid two">
 <div class="card"><div class="sectionhead"><h3>Dépôts SEC récents</h3><span class="hint">RÉSULTATS, ÉVÉNEMENTS, RAPPORTS</span></div>${(s.sec_events || []).length ? s.sec_events.map((e) => `<div class="feeditem"><div><a href="${safeUrl(e.url)}" target="_blank" rel="noopener">${esc(evLabel(e))}</a>${isResults(e) ? ' ' + tag('RÉSULTATS', 'greenbg') : ''}</div><div class="feedmeta">${date(e.filing_date)} · ${esc(e.form)}${e.report_date ? ' · période ' + date(e.report_date) : ''}</div></div>`).join('') : '<div class="muted">Aucun dépôt sur 18 mois.</div>'}</div>
-<div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">FINNHUB · LIENS VERS LES ARTICLES</span></div>${s.news === null ? `<div class="muted">${esc(s.market_notice)}</div>` : s.news.length ? s.news.map((n) => `<div class="feeditem"><a href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.headline)}</a><div class="feedmeta">${esc(n.publisher || '')} · ${date(n.published_at)}</div></div>`).join('') : '<div class="muted">Aucune actualité collectée.</div>'}</div>
+<div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">FINNHUB · SENS ET POIDS = INTERPRÉTATION AUTOMATIQUE</span></div>${s.news === null ? `<div class="muted">${esc(s.market_notice)}</div>` : s.news.length ? (() => { const t = tally(s.news), lv = convLevel(s.conviction_summary), rd = reading(lv, t.net); return `<div class="nsum"><div>${tallyLine(t)}</div><div style="margin-top:6px">${convTag(s.conviction_summary)} <span class="muted">${s.conviction_summary?.holders_n || 0} gérant(s) à ≥ 1 % · poids max ${pc(s.conviction_summary?.max_weight)}</span> · solde des news <b class="${t.net > 0 ? 'green' : t.net < 0 ? 'red' : ''}">${t.net > 0 ? '+' : ''}${t.net}</b></div><div class="${rd[1]}" style="margin-top:4px">${esc(rd[0])}</div></div>` + s.news.map((n) => nItem(n, false)).join(''); })() : '<div class="muted">Aucune actualité collectée.</div>'}</div>
 </div>
 <div class="card wide"><div class="sectionhead"><h3>Classes d'actions et sources</h3></div><div class="feedmeta">${(s.classes || []).map((c) => `${esc(c.ticker || '?')} · CUSIP ${esc(c.cusip)} ${c.security_type ? '· ' + esc(c.security_type) : ''}`).join(' — ')}</div>
 <div class="feedmeta">${Object.values(s.sources || {}).map(esc).join(' · ')}. Les métriques sont calculées par le desk à partir des chiffres déposés ; une métrique sans données suffisantes reste vide plutôt qu'estimée.</div></div>`;
@@ -353,7 +387,7 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
   }
 
   /* ---------- Vue Actualités ---------- */
-  const fd = { days: 14, resultsOnly: false, q: '' };
+  const fd = { days: 14, resultsOnly: false, q: '', dir: 'all', imp: 0 };
   let feedData = null;
   async function renderFeed() {
     const box = $('feedBody');
@@ -367,13 +401,68 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     const ev = b.sec_events.filter((e) => match(e) && (!fd.resultsOnly || isResults(e)));
     $('feedBody').innerHTML = `<div class="grid feed3">
 <div class="card"><div class="sectionhead"><h3>Résultats et événements</h3><span class="hint">SEC · ${ev.length}</span></div>${ev.map((e) => `<div class="feeditem">${L(e.ticker, 'sm')} ${tickerLink(e.ticker)} <span class="muted">${esc(e.name)}</span><div><a href="${safeUrl(e.url)}" target="_blank" rel="noopener">${esc(evLabel(e))}</a>${isResults(e) ? ' ' + tag('RÉSULTATS', 'greenbg') : ''}</div><div class="feedmeta">${date(e.filing_date)}</div></div>`).join('') || '<div class="muted">Aucun dépôt sur la période.</div>'}</div>
-<div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">FINNHUB</span></div>${b.news === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.news.filter(match).map((n) => `<div class="feeditem">${L(n.ticker, 'sm')} ${tickerLink(n.ticker)} <a href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.headline)}</a><div class="feedmeta">${esc(n.publisher || '')} · ${date(n.published_at)}</div></div>`).join('') || '<div class="muted">Aucune actualité.</div>'}</div>
+<div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">FINNHUB</span></div>${b.news === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.news.filter((n) => match(n) && (fd.dir === 'all' || n.direction === fd.dir) && (IMPN[n.impact] || 0) >= fd.imp).map((n) => nItem(n, true)).join('') || '<div class="muted">Aucune actualité.</div>'}</div>
 <div class="card"><div class="sectionhead"><h3>Prochains résultats</h3><span class="hint">CALENDRIER</span></div>${b.upcoming_earnings === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.upcoming_earnings.filter(match).map((e) => `<div class="feeditem"><b>${date(e.report_date)}</b> ${L(e.ticker, 'sm')} ${tickerLink(e.ticker)} <span class="muted">${esc(e.name)}</span><div class="feedmeta">${e.hour === 'bmo' ? 'avant ouverture' : e.hour === 'amc' ? 'après clôture' : 'horaire non précisé'}${e.eps_estimate != null ? ' · BPA estimé ' + x(e.eps_estimate, 2) : ''}${e.revenue_estimate != null ? ' · CA estimé ' + money(e.revenue_estimate) : ''}</div></div>`).join('') || '<div class="muted">Aucune date annoncée.</div>'}</div></div>`;
   }
   function bindFeed() {
     $('feedDays').addEventListener('change', (e) => { fd.days = Number(e.target.value); renderFeed(); });
     $('feedResults').addEventListener('change', (e) => { fd.resultsOnly = e.target.checked; if (feedData) drawFeed(); });
     $('feedSearch').addEventListener('input', (e) => { fd.q = e.target.value; if (feedData) drawFeed(); });
+    $('feedDir').addEventListener('change', (e) => { fd.dir = e.target.value; if (feedData) drawFeed(); });
+    $('feedImp').addEventListener('change', (e) => { fd.imp = Number(e.target.value); if (feedData) drawFeed(); });
+  }
+
+
+  /* ---------- Vue News × conviction ---------- */
+  const sg = { days: 30, sort: 'attention', q: '' };
+  let sigData = null;
+  async function renderSignals() {
+    const box = $('sigBody');
+    skel(box, 8);
+    try { sigData = await api('/api/v1/signals?days=' + sg.days); } catch (e) { box.textContent = 'Erreur : ' + e.message; return; }
+    box.className = ''; drawSignals();
+  }
+  function drawSignals() {
+    const b = sigData;
+    if (!b.market_data) { $('sigBody').innerHTML = `<div class="card muted">${esc(b.market_notice)}</div>`; return; }
+    const q = sg.q.toUpperCase();
+    const byT = {};
+    for (const n of b.news) (byT[n.ticker] ??= []).push(n);
+    const rows = b.rows.map((r) => {
+      const net = 3 * (r.bull_imp || 0) + (r.bull_sig || 0) - 3 * (r.bear_imp || 0) - (r.bear_sig || 0);
+      const lv = convLevel(r.conviction), sw = sumW(r.holders);
+      return { ...r, net, lv, sw, rd: reading(lv, net), top: (byT[r.ticker] || [])[0] };
+    }).filter((r) => !q || (r.ticker + ' ' + r.name).toUpperCase().includes(q));
+    const lvN = { forte: 3, moyenne: 2, faible: 1 };
+    const sorters = {
+      attention: (a, c) => (lvN[c.lv] || 0) * Math.abs(c.net) + c.sw * 10 * Math.abs(c.net) - ((lvN[a.lv] || 0) * Math.abs(a.net) + a.sw * 10 * Math.abs(a.net)),
+      net: (a, c) => c.net - a.net, negative: (a, c) => a.net - c.net, conviction: (a, c) => c.sw - a.sw,
+    };
+    rows.sort(sorters[sg.sort] || sorters.attention);
+    const maxNet = Math.max(3, ...rows.map((r) => Math.abs(r.net))), maxW = Math.max(0.05, ...rows.map((r) => r.sw));
+    const cov = b.coverage || {};
+    const chart = C.quad(rows.filter((r) => r.net !== 0 || r.sw > 0).map((r) => ({ ticker: r.ticker, l: r.ticker, x: r.net / maxNet, y: r.sw / maxW, s: r.conviction?.holders_n || 0 })),
+      { xl: 'Solde des actualités classées (importante = 3, significative = 1)', yl: 'Poids cumulé chez les gérants à ≥ 1 %', tl: 'conviction forte · news négatives', tr: 'conviction forte · news positives',
+        tip: (p) => { const r = rows.find((x) => x.ticker === p.ticker); return `${r.ticker} — ${r.name}\nSolde ${r.net > 0 ? '+' : ''}${r.net} · ${r.conviction?.holders_n || 0} gérant(s) ≥ 1 % · poids cumulé ${pc(r.sw)}`; } });
+    $('sigBody').innerHTML = `<div class="card" style="background:var(--panel2);margin-bottom:14px"><div class="sectionhead"><h3>Actualités × conviction des gérants</h3><span class="hint">TAILLE = NOMBRE DE GÉRANTS · CLIC = FICHE</span></div>${chart}
+<div class="feedmeta">${cov.classified || 0} actualités classées sur ${cov.total || 0} sur ${b.days} jours${cov.total && cov.classified < cov.total ? ' (le reste est en cours de classement, les plus récentes d’abord)' : ''}. Le cadran rouge en haut à gauche réunit les idées où les gérants sont très engagés et où l’actualité est négative : c’est là qu’une thèse peut être en train de bouger.</div></div>
+<div class="card"><div class="sectionhead"><h3>Tableau de lecture</h3><span class="hint">${rows.length} ACTIONS AVEC ACTUALITÉS CLASSÉES</span></div><div class="tablewrap"><table><thead><tr><th>Action</th><th>Conviction 13F <span title="${esc(CONV_RULE)}">ⓘ</span></th><th>Gérants à ≥ 1 %</th><th>▲ Bullish</th><th>▼ Bearish</th><th>Solde</th><th>Lecture (règle fixe)</th><th>Dernière information marquante</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${L(r.ticker, 'sm')} ${tickerLink(r.ticker)} <div class="muted" style="font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div></td>
+<td>${convTag(r.conviction)}<div class="muted" style="font-size:11px">poids cumulé ${pc(r.sw)} · max ${pc(r.conviction?.max_weight)}</div></td>
+<td style="white-space:normal;min-width:180px;font-size:11px">${(r.holders || []).slice(0, 4).map((h) => `${esc(h.name)} <b>${pc(h.weight)}</b>${h.change === 'nouvelle' ? ' <span class="green">nouv.</span>' : h.change === 'renforcée' ? ' <span class="green">↑</span>' : h.change === 'allégée' ? ' <span class="amber">↓</span>' : ''}`).join('<br>') || '<span class="muted">aucun à ≥ 1 %</span>'}${(r.holders || []).length > 4 ? `<br><span class="muted">+${r.holders.length - 4} autres</span>` : ''}</td>
+<td class="green">${r.bull_imp || 0} imp. · ${r.bull_sig || 0} sig.</td><td class="red">${r.bear_imp || 0} imp. · ${r.bear_sig || 0} sig.</td>
+<td><b class="${r.net > 0 ? 'green' : r.net < 0 ? 'red' : 'muted'}">${r.net > 0 ? '+' : ''}${r.net}</b></td>
+<td class="${r.rd[1]}" style="white-space:normal;min-width:160px;font-size:12px">${esc(r.rd[0])}</td>
+<td style="white-space:normal;min-width:260px;font-size:12px">${r.top ? `${nBadge(r.top)}<div><a href="${safeUrl(r.top.url)}" target="_blank" rel="noopener noreferrer">${esc(r.top.headline)}</a></div><div class="feedmeta">${esc(r.top.rationale || '')} · ${date(r.top.published_at)}</div>` : '<span class="muted">rien de significatif</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+<div class="card" style="margin-top:14px"><div class="sectionhead"><h3>Méthode et limites</h3><span class="tag amberbg">INTERPRÉTATION</span></div>
+<div class="feeditem"><b>FAIT</b> : les positions viennent des 13F déposés à la SEC (dernier trimestre publié, jusqu’à 45 jours de retard). Le poids est la part de la position dans les actions déclarées du gérant. ${esc(CONV_RULE)}</div>
+<div class="feeditem"><b>INTERPRÉTATION</b> : ${esc(b.method)} Le solde additionne +3 / −3 pour une information importante, +1 / −1 pour une significative, 0 sinon. La colonne « Lecture » applique une règle fixe à ce solde et à la conviction : c’est une invitation à lire, pas une conclusion.</div>
+<div class="feeditem"><b>Limites connues</b> : le modèle ne voit que le titre et le résumé, pas l’article ; il ne connaît pas les attentes du marché (une « bonne » publication peut décevoir) ; une même information reprise par plusieurs médias compte plusieurs fois ; les 13F ne montrent ni les ventes à découvert ni les couvertures.</div></div>`;
+  }
+  function bindSignals() {
+    $('sigDays').addEventListener('change', (e) => { sg.days = Number(e.target.value); renderSignals(); });
+    $('sigSort').addEventListener('change', (e) => { sg.sort = e.target.value; if (sigData) drawSignals(); });
+    $('sigSearch').addEventListener('input', (e) => { sg.q = e.target.value; if (sigData) drawSignals(); });
+    $('sigBody').addEventListener('click', (e) => { const g = e.target.closest('g[data-ticker]'); if (g) window.openStock(g.dataset.ticker); });
   }
 
   /* ---------- Recherche globale + KPI ---------- */
@@ -385,7 +474,7 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     inp.addEventListener('change', () => { if (U?.rows.some((r) => r.ticker === inp.value.trim().toUpperCase())) go(); });
   }
   function init() {
-    bindStocks(); bindCompare(); bindFeed(); bindSearch();
+    bindStocks(); bindCompare(); bindFeed(); bindSignals(); bindSearch();
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('globalSearch').focus(); $('globalSearch').select(); }
       if (e.key === 'Escape') closeDrawer();

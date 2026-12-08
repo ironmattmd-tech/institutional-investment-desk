@@ -4,7 +4,7 @@ import { health } from "./routes/health";
 import { dataStatus } from "./routes/dataStatus";
 import { investors } from "./routes/investors";
 import { portfolio, smartMoney } from "./routes/portfolio";
-import { stocks, stock, compare, feed } from "./routes/stocks";
+import { stocks, stock, compare, feed, signals } from "./routes/stocks";
 import { gate } from "./auth";
 import { classifyPending } from "./classify";
 
@@ -18,6 +18,7 @@ const ROUTES: Record<string, Handler> = {
   "/api/v1/stocks": (env) => stocks(env),
   "/api/v1/compare": (env, req) => compare(env, req),
   "/api/v1/feed": (env, req) => feed(env, req),
+  "/api/v1/signals": (env, req) => signals(env, req),
 };
 
 export async function handleApi(req: Request, env: Env): Promise<Response> {

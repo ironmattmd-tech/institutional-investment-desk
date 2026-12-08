@@ -168,5 +168,24 @@
 
   const skel = (el, n = 5, block = false) => { if (!el) return; el.className = 'skel'; el.innerHTML = (block ? '<i class="blk"></i>' : '') + '<i></i>'.repeat(n); };
 
-  window.Charts = { radar, bars, lines, hbars, treemap, concentration, heatmap, scatter, pairs, skel, SERIES, logo, ring, donut, diverging, LOGOS };
+
+  /** Nuage à quatre cadrans : x dans [-1, 1] (solde des news), y dans [0, 1] (conviction). pts=[{x,y,s,l,ticker,c}] */
+  function quad(pts, { W = 1200, h = 420, xl = '', yl = '', tl = '', tr = '', tip = (p) => p.l } = {}) {
+    const p = pts.filter((d) => num(d.x) && num(d.y));
+    if (p.length < 2) return empty('Pas encore assez d’actualités classées.');
+    const L = 46, R = 16, T = 22, B = 34;
+    const X = (v) => L + (v + 1) / 2 * (W - L - R), Y = (v) => T + (1 - v) * (h - T - B);
+    const smax = Math.max(1, ...p.map((d) => d.s || 0));
+    const bg = `<rect x="${X(-1)}" y="${Y(1)}" width="${X(0) - X(-1)}" height="${Y(0.5) - Y(1)}" fill="rgba(242,119,122,.07)"/><rect x="${X(0)}" y="${Y(1)}" width="${X(1) - X(0)}" height="${Y(0.5) - Y(1)}" fill="rgba(79,214,160,.06)"/>`
+      + `<text x="${X(-1) + 8}" y="${Y(1) - 7}" class="ctick" style="fill:#F2777A">${esc(tl)}</text><text x="${X(1) - 8}" y="${Y(1) - 7}" text-anchor="end" class="ctick" style="fill:#4FD6A0">${esc(tr)}</text>`;
+    const grid = `<line x1="${X(0)}" x2="${X(0)}" y1="${Y(0)}" y2="${Y(1)}" stroke="rgba(148,178,230,.25)" stroke-dasharray="3 4"/><line x1="${X(-1)}" x2="${X(1)}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="rgba(148,178,230,.12)"/><line x1="${X(-1)}" x2="${X(1)}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(148,178,230,.12)"/>`
+      + `<text x="${X(-1)}" y="${h - 18}" class="ctick">négatif</text><text x="${X(0)}" y="${h - 18}" text-anchor="middle" class="ctick">0</text><text x="${X(1)}" y="${h - 18}" text-anchor="end" class="ctick">positif</text>`;
+    const dots = p.sort((a, b) => (b.s || 0) - (a.s || 0)).map((d) => {
+      const r = 4 + 9 * Math.sqrt((d.s || 0) / smax), col = d.x > 0 ? '#4FD6A0' : d.x < 0 ? '#F2777A' : 'rgba(143,179,217,.8)';
+      return `<g class="hov" opacity=".85" data-ticker="${esc(d.ticker)}"><circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${r}" fill="${col}" fill-opacity=".55" stroke="${col}" stroke-width="1.2"><title>${esc(tip(d))}</title></circle>${r > 7 || Math.abs(d.x) > 0.4 || d.y > 0.5 ? `<text x="${d.x > 0.7 ? X(d.x) - r - 2 : X(d.x) + r + 2}" y="${Y(d.y) + 3}" text-anchor="${d.x > 0.7 ? 'end' : 'start'}" class="ctick" style="fill:#D9D2C1">${esc(d.l)}</text>` : ''}</g>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${h}" class="chart">${bg}${grid}${dots}<text x="${(L + W - R) / 2}" y="${h - 3}" text-anchor="middle" class="ctick">${esc(xl)} →</text><text x="12" y="${(T + h - B) / 2}" transform="rotate(-90 12 ${(T + h - B) / 2})" text-anchor="middle" class="ctick">${esc(yl)} →</text></svg>`;
+  }
+
+  window.Charts = { quad, radar, bars, lines, hbars, treemap, concentration, heatmap, scatter, pairs, skel, SERIES, logo, ring, donut, diverging, LOGOS };
 })();
