@@ -497,17 +497,18 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     const pulses = HUB.map((n, i) => `<circle r="2.6" class="pulse"><animateMotion dur="${2.8 + (i % 4) * 0.6}s" begin="-${i * 0.37 + 0.2}s" repeatCount="indefinite"><mpath href="#hp${i}"/></animateMotion></circle>`).join('');
     const syn = SYN.map(([a, b]) => `<path class="hl syn" data-a="${a}" data-b="${b}" d="${curve(pos[a], pos[b], -0.18)}"/>`).join('');
     const nodes = HUB.map((n) => { const p = pos[n.v], st = hubStats[n.v]; return `<g class="hn" data-v="${n.v}" style="--c:${n.c}" transform="translate(${p.x},${p.y})" tabindex="0" role="link" aria-label="${esc(n.l)}">
-<circle class="halo" r="78"/><circle class="disc" r="38"/><text class="ico" y="0">${n.ico}</text>
+<circle class="halo" r="78"/><path class="disc" d="M0 -42 L42 0 L0 42 L-42 0 Z"/><path d="M0 -50 L50 0 L0 50 L-50 0 Z" fill="none" stroke="var(--c)" stroke-opacity=".25" stroke-dasharray="2 5"/><text class="ico" y="0">${n.ico}</text>
 <text class="lbl" y="62">${esc(n.l)}</text><text class="${st ? 'st' : 'sub'}" y="80">${esc(st || n.sub)}</text></g>`; }).join('');
     return `<svg viewBox="0 0 ${W} ${H}" role="navigation" aria-label="Centre névralgique">
 <defs><radialGradient id="hnGlow"><stop offset="0" stop-color="#FFD866" stop-opacity=".28"/><stop offset="1" stop-color="#FFD866" stop-opacity="0"/></radialGradient>
 <radialGradient id="coreG"><stop offset="0" stop-color="#FFF3C4" stop-opacity=".95"/><stop offset=".35" stop-color="#FFD866" stop-opacity=".55"/><stop offset="1" stop-color="#D4AF37" stop-opacity="0"/></radialGradient></defs>
 ${near}${neu.map((n) => `<circle class="neuron" cx="${n.x}" cy="${n.y}" r="${n.r}" style="animation-delay:${n.d}s"/>`).join('')}
 ${syn}${radial}${pulses}
-<g class="core" transform="translate(${cx},${cy})"><circle r="150" fill="url(#coreG)" opacity=".35"/><circle class="r3" r="122"/><circle class="r2" r="100"/><circle class="r1" r="80"/>
-<circle r="62" fill="rgba(4,7,14,.92)" stroke="rgba(255,216,102,.8)" stroke-width="1.5" style="filter:drop-shadow(0 0 18px rgba(255,216,102,.8))"/>
-<text y="-6" style="font:700 15px var(--display);letter-spacing:2.5px;filter:drop-shadow(0 0 8px #FFD866)">DESK</text><text y="14" style="font:8.5px Inter;letter-spacing:1px;fill:#C9B67A">13F · XBRL · NEWS</text></g>
-${nodes}<text x="24" y="30" style="font:600 11px Inter;letter-spacing:4px;fill:#D4AF37;filter:drop-shadow(0 0 6px rgba(212,175,55,.7))">INSTITUTIONAL DESK · CENTRE NÉVRALGIQUE</text><text x="24" y="52" style="font:12px Inter;fill:#8E9BB3">Survole un nœud pour voir ses connexions, clique pour l’ouvrir. Le bouton DESK en haut à gauche ramène ici depuis chaque page.</text></svg>`;
+<g class="core" transform="translate(${cx},${cy})"><circle r="160" fill="url(#coreG)" opacity=".32"/><path class="r2" d="M0 -118 L-150 150 M0 -118 L150 150" stroke="rgba(255,216,102,.22)" stroke-width="1" fill="none"/><path class="r3" d="M0 -96 L-118 118 M0 -96 L118 118" stroke="rgba(255,138,61,.25)" stroke-width="1" fill="none" stroke-dasharray="3 7"/>
+<path d="M0 -88 L88 0 L0 88 L-88 0 Z" fill="rgba(4,7,14,.94)" stroke="rgba(255,216,102,.85)" stroke-width="1.4" style="filter:drop-shadow(0 0 16px rgba(255,216,102,.7))"/>
+<g transform="translate(-20,-46) scale(.62)" style="color:#FFF3C4;filter:drop-shadow(0 0 8px #FFD866)"><path d="M32 6 L4 58 M32 6 L60 58" stroke="currentColor" stroke-width="3.6" fill="none"/><path d="M32 18 L16 48 M32 18 L48 48" stroke="#FF8A3D" stroke-width="2.6" fill="none"/></g>
+<text y="22" style="font:650 13px Syne,sans-serif;letter-spacing:2.5px">SILLAGE</text><text y="40" style="font:500 8.5px 'JetBrains Mono',monospace;letter-spacing:1.5px;fill:#C9B67A">13F · XBRL · NEWS</text></g>
+${nodes}<text x="24" y="30" style="font:500 11px JetBrains Mono,monospace;letter-spacing:4px;fill:#D4AF37;filter:drop-shadow(0 0 6px rgba(212,175,55,.7))">SILLAGE · CENTRE NÉVRALGIQUE</text><text x="24" y="52" style="font:12px Instrument Sans,sans-serif;fill:#8E9BB3">Survole un nœud pour voir ses connexions, clique pour l’ouvrir. Le losange en haut à gauche ramène ici depuis chaque page.</text></svg>`;
   }
   function drawHub() {
     const box = $('hubMap'); box.innerHTML = hubSvg();
