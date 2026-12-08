@@ -71,7 +71,7 @@ ON CONFLICT(ticker) DO UPDATE SET price=excluded.price, prev_close=excluded.prev
   for (const n of relevant.sort((a, b) => b.datetime - a.datetime).slice(0, 15)) {
     newsRows++;
     const id = `finnhub:${n.id || createHash("sha256").update(n.url).digest("hex").slice(0, 16)}`;
-    out.push(`INSERT OR IGNORE INTO news (id, ticker, published_at, headline, publisher, url, retrieved_at, source_id) VALUES (${[id, t, new Date(n.datetime * 1000).toISOString(), n.headline.slice(0, 400), n.source, n.url, startedAt, "finnhub"].map(q).join(", ")});`);
+    out.push(`INSERT INTO news (id, ticker, published_at, headline, publisher, url, retrieved_at, source_id, summary) VALUES (${[id, t, new Date(n.datetime * 1000).toISOString(), n.headline.slice(0, 400), n.source, n.url, startedAt, "finnhub", n.summary ? n.summary.slice(0, 800) : null].map(q).join(", ")}) ON CONFLICT(id) DO UPDATE SET summary = COALESCE(news.summary, excluded.summary);`);
   }
 }
 
