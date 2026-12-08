@@ -18,6 +18,9 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Workers AI : classification des actualités, toutes les 20 minutes (src/classify.ts).
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["*/20 * * * *"] },
   "vars": {
     "APP_VERSION": "0.11.0",
     "ENVIRONMENT": "production"

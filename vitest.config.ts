@@ -8,6 +8,8 @@ export default defineConfig({
       const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
       return {
         main: "./src/index.ts",
+        // La liaison Workers AI est distante : désactivée en test (aucun appel réseau).
+        remoteBindings: false,
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
           bindings: { TEST_MIGRATIONS: migrations, ENVIRONMENT: "test" },

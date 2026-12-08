@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Liaison Workers AI : classification des actualités (src/classify.ts). */
+  AI: Ai;
   APP_VERSION: string;
   ENVIRONMENT: string;
   /** Secret Worker : active l'accès privé (et les données sous licence personnelle). */

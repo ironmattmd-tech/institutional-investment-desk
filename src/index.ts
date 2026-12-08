@@ -6,6 +6,7 @@ import { investors } from "./routes/investors";
 import { portfolio, smartMoney } from "./routes/portfolio";
 import { stocks, stock, compare, feed } from "./routes/stocks";
 import { gate } from "./auth";
+import { classifyPending } from "./classify";
 
 type Handler = (env: Env, req: Request) => Promise<Response>;
 
@@ -45,5 +46,8 @@ export default {
     const { pathname } = new URL(req.url);
     if (pathname.startsWith("/api/")) return handleApi(req, env);
     return env.ASSETS.fetch(req);
+  },
+  async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(classifyPending(env).then((r) => console.log(JSON.stringify({ level: "info", job: "classify-news", ...r }))));
   },
 } satisfies ExportedHandler<Env>;
