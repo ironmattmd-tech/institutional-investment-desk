@@ -49,15 +49,16 @@ let quotes = 0, newsRows = 0, newsDropped = 0;
 for (const t of tickers) {
   const sym = finnhubSymbol(t);
   const qt = await fh<{ c: number; pc: number; dp: number; t: number }>("/quote", { symbol: sym });
-  const pr = await fh<{ marketCapitalization?: number; shareOutstanding?: number; currency?: string }>("/stock/profile2", { symbol: sym });
+  const pr = await fh<{ marketCapitalization?: number; shareOutstanding?: number; currency?: string; logo?: string; weburl?: string }>("/stock/profile2", { symbol: sym });
   if (qt && qt.c > 0) {
     quotes++;
-    out.push(`INSERT INTO quotes (ticker, price, prev_close, change_pct, quote_time, market_cap_usd, shares_outstanding, currency, profile_retrieved_at, retrieved_at, source_id) VALUES (${[
+    out.push(`INSERT INTO quotes (ticker, price, prev_close, change_pct, quote_time, market_cap_usd, shares_outstanding, currency, profile_retrieved_at, retrieved_at, source_id, logo_url, web_url) VALUES (${[
       t, qt.c, qt.pc, qt.dp, qt.t ? new Date(qt.t * 1000).toISOString() : null,
       pr?.marketCapitalization && pr.currency === "USD" ? pr.marketCapitalization * 1e6 : null,
-      pr?.shareOutstanding ? pr.shareOutstanding * 1e6 : null, pr?.currency ?? null, pr ? startedAt : null, startedAt, "finnhub"].map(q).join(", ")})
+      pr?.shareOutstanding ? pr.shareOutstanding * 1e6 : null, pr?.currency ?? null, pr ? startedAt : null, startedAt, "finnhub",
+      /^https:\/\//.test(pr?.logo ?? "") ? pr!.logo : null, /^https?:\/\//.test(pr?.weburl ?? "") ? pr!.weburl : null].map(q).join(", ")})
 ON CONFLICT(ticker) DO UPDATE SET price=excluded.price, prev_close=excluded.prev_close, change_pct=excluded.change_pct, quote_time=excluded.quote_time, retrieved_at=excluded.retrieved_at,
-  market_cap_usd=COALESCE(excluded.market_cap_usd, quotes.market_cap_usd), shares_outstanding=COALESCE(excluded.shares_outstanding, quotes.shares_outstanding), currency=COALESCE(excluded.currency, quotes.currency), profile_retrieved_at=COALESCE(excluded.profile_retrieved_at, quotes.profile_retrieved_at);`);
+  market_cap_usd=COALESCE(excluded.market_cap_usd, quotes.market_cap_usd), shares_outstanding=COALESCE(excluded.shares_outstanding, quotes.shares_outstanding), currency=COALESCE(excluded.currency, quotes.currency), profile_retrieved_at=COALESCE(excluded.profile_retrieved_at, quotes.profile_retrieved_at), logo_url=COALESCE(excluded.logo_url, quotes.logo_url), web_url=COALESCE(excluded.web_url, quotes.web_url);`);
   } else if (qt) problems.push(`${t} : cours absent chez Finnhub (symbole ${sym})`);
   const from = REFETCH ? daysAgo(30) : lastNews.get(t) ?? daysAgo(30);
   const news = await fh<{ id: number; datetime: number; headline: string; summary?: string; source: string; url: string }[]>("/company-news", { symbol: sym, from, to: today });

@@ -4,6 +4,8 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const C = window.Charts;
+  const L = (t, cls) => C.logo(t, null, cls);
   const esc = (s) => (s ?? '').toString().replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '#');
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -95,7 +97,7 @@
     }
   }
   function loadUniverse() {
-    uPromise ??= api('/api/v1/stocks').then((b) => { U = b; rankAll(b.rows); return b; }).catch((e) => { uPromise = null; throw e; });
+    uPromise ??= api('/api/v1/stocks').then((b) => { U = b; for (const r of b.rows) if (r.logo) C.LOGOS[r.ticker] = r.logo; rankAll(b.rows); return b; }).catch((e) => { uPromise = null; throw e; });
     return uPromise;
   }
   const byTicker = (t) => U?.rows.find((r) => r.ticker === t);
@@ -148,7 +150,7 @@
     const r = byTicker(t); if (!r) { window.openStock(t); return; }
     const m = r.metrics || {}, c = r.conviction || {}, v = r.val || {};
     const k = (l, val) => `<div class="card mini"><div class="klabel">${l}</div><div class="kvalue sm">${val}</div></div>`;
-    $('drawerBody').innerHTML = `<div class="eyebrow">${esc(r.sector || '')}</div><h2 style="font-family:var(--serif);margin:6px 0 2px">${esc(r.name)}</h2><div class="muted">${esc(r.ticker)} · score de tri <b class="score">${num(r.score) ? Math.round(r.score) : '—'}</b>/100</div>
+    $('drawerBody').innerHTML = `<div class="eyebrow">${esc(r.sector || '')}</div><div class="who" style="margin:10px 0 4px">${L(r.ticker, 'lg')}<div class="nm"><h2 style="font-family:var(--display);margin:0;font-size:22px">${esc(r.name)}</h2><div class="muted">${esc(r.ticker)}${num(r.quote?.price) ? ' · ' + x(r.quote.price, 2) + ' $' : ''}</div></div><div style="margin-left:auto">${C.ring(r.score, { size: 58, stroke: 6 })}</div></div>
 ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
 <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${k(r.is_financial ? 'ROE 5 ans' : 'ROIC 5 ans', pc(r.is_financial ? m.roe_avg_5y : m.roic_avg_5y))}${k('CA 5 ans / an', `<span class="${tone(m.revenue_cagr_5y)}">${pc(m.revenue_cagr_5y)}</span>`)}${k('Marge op. 5 ans', pc(m.op_margin_avg_5y))}${k('Rendement FCF', pc(v.fcf_yield))}${k('P/E glissant', x(v.pe, 1))}${k('Capitalisation', money(v.cap))}</div>
 <div class="feedmeta" style="margin:12px 0">${c.holders_n || 0} gérant(s) à ≥ 1 %${c.top10_n ? ', dont ' + c.top10_n + ' en top 10' : ''}${c.new_n ? ' · ' + c.new_n + ' nouvelle(s) position(s)' : ''}${c.added_n ? ' · ' + c.added_n + ' renforcement(s)' : ''}${c.reduced_n ? ' · ' + c.reduced_n + ' allègement(s)' : ''}</div>
@@ -197,8 +199,8 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
         const c = r.conviction || {}, m = r.metrics || {};
         const mv = [c.new_n ? `<span class="green">+${c.new_n} nouv.</span>` : '', c.added_n ? `<span class="green">${c.added_n} renf.</span>` : '', c.reduced_n ? `<span class="amber">${c.reduced_n} allég.</span>` : '', c.exited_n ? `<span class="red">${c.exited_n} sort.</span>` : ''].filter(Boolean).join(' ') || '<span class="muted">—</span>';
         return `<tr><td><input type="checkbox" data-pick="${esc(r.ticker)}"${picked.has(r.ticker) ? ' checked' : ''}${!picked.has(r.ticker) && picked.size >= 4 ? ' disabled' : ''}></td>
-<td>${tickerLink(r.ticker, r.ticker)}<div class="feedmeta">${esc(r.name)}${r.status !== 'ok' ? ' · <span class="amber" title="' + esc(r.status_note) + '">données partielles</span>' : ''}</div><div class="feedmeta">${esc(r.sector || '')}</div></td>
-<td><b class="score">${num(r.score) ? Math.round(r.score) : '—'}</b></td>${PILLARS.map((p) => `<td>${bar(r.pillars[p[0]])}</td>`).join('')}
+<td><div class="who">${L(r.ticker)}<div class="nm">${tickerLink(r.ticker, r.ticker)}${num(r.quote?.change_pct) ? ` <span class="${tone(r.quote.change_pct)}" style="font-size:11px">${r.quote.change_pct > 0 ? '▲' : '▼'} ${x(Math.abs(r.quote.change_pct), 1)} %</span>` : ''}<div class="feedmeta">${esc(r.name)}${r.status !== 'ok' ? ' · <span class="amber" title="' + esc(r.status_note) + '">données partielles</span>' : ''}</div><div class="feedmeta">${esc(r.sector || '')}</div></div></div></td>
+<td>${C.ring(r.score, { size: 44 })}</td>${PILLARS.map((p) => `<td>${bar(r.pillars[p[0]])}</td>`).join('')}
 <td>${c.holders_n ?? 0}${c.top10_n ? ` <span class="muted">(${c.top10_n} top 10)</span>` : ''}</td><td>${mv}</td>
 <td>${pc(r.is_financial ? m.roe_avg_5y : m.roic_avg_5y)}${r.is_financial ? ' <span class="muted">ROE</span>' : ''}</td><td class="${tone(m.revenue_cagr_5y)}">${pc(m.revenue_cagr_5y)}</td><td>${pc(m.op_margin_avg_5y)}</td>
 <td>${pc(r.val.fcf_yield)}</td><td>${x(r.val.pe, 1)}</td><td>${money(r.val.cap)}</td><td>${r.next_earnings ? date(r.next_earnings) : '<span class="muted">—</span>'}</td></tr>`;
@@ -229,7 +231,6 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
   }
 
   /* ---------- Graphiques : public/charts.js ---------- */
-  const C = window.Charts;
   const bars = (series, { cur = 'USD', pct = false } = {}) => C.bars(series, { fmt: (v) => (pct ? pc(v) : money(v, cur)) });
   const lines = (sets, opt = {}) => C.lines(sets, opt);
   const skel = (el, n, blk) => C.skel(el, n, blk);
@@ -254,10 +255,10 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     const row = (label, key, fmt) => `<tr><td>${label}</td>${a.map((r) => `<td>${fmt(r[key], r)}</td>`).join('')}</tr>`;
     const mf = (v) => money(v, cur);
     box.innerHTML = `
-<div class="card wide"><div class="sectionhead"><div><h3 style="margin:0">${esc(s.name)} <span class="muted">· ${esc(s.ticker)}</span></h3><div class="feedmeta">${esc(s.sector || 'Secteur non déclaré')} · exercice clos ${esc((s.fiscal_year_end || '').replace(/(\d\d)(\d\d)/, '$2/$1'))} · ${esc(s.taxonomy || '')} ${esc(cur)} · <a href="${safeUrl(s.sec_url)}" target="_blank" rel="noopener">dépôts SEC ↗</a></div></div>
+<div class="card wide"><div class="sectionhead"><div class="who">${C.logo(s.ticker, s.logo, 'lg')}<div><h3 style="margin:0;font-size:22px">${esc(s.name)} <span class="muted">· ${esc(s.ticker)}</span></h3><div class="feedmeta">${esc(s.sector || 'Secteur non déclaré')} · exercice clos ${esc((s.fiscal_year_end || '').replace(/(\d\d)(\d\d)/, '$2/$1'))} · ${esc(s.taxonomy || '')} ${esc(cur)} · <a href="${safeUrl(s.sec_url)}" target="_blank" rel="noopener">dépôts SEC ↗</a>${s.web_url ? ` · <a href="${safeUrl(s.web_url)}" target="_blank" rel="noopener">site ↗</a>` : ''}</div></div></div>
 <div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} ${esc(q.currency || '')} <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
 ${s.status !== 'ok' ? `<div class="notice"><b>Données partielles :</b> ${esc(s.status_note || '')}</div>` : ''}
-${u ? `<div class="grid" style="grid-template-columns:minmax(220px,300px) 1fr;align-items:center;gap:20px;margin-top:10px"><div>${C.radar(PILLARS.map((p) => ({ l: p[1], v: u.pillars[p[0]] })))}</div><div><div class="pillars">${PILLARS.map((p) => `<div title="${esc(p[3])}"><span class="klabel">${p[1]}</span>${bar(u.pillars[p[0]])}<span class="muted">${num(u.pillars[p[0]]) ? Math.round(u.pillars[p[0]] * 100) + 'ᵉ centile' : 'n.d.'}</span></div>`).join('')}<div><span class="klabel">Score de tri</span><b class="score">${num(u.score) ? Math.round(u.score) : '—'}</b><span class="muted">/ 100, relatif à l'univers</span></div></div><div class="feedmeta" style="margin-top:12px">Chaque axe est un centile dans l'univers des ${U?.count || ''} actions suivies : 100 = meilleur de l'univers sur ce critère. C'est un classement relatif, pas une note absolue.</div></div></div>` : ''}
+${u ? `<div class="grid" style="grid-template-columns:minmax(220px,300px) 1fr;align-items:center;gap:20px;margin-top:10px"><div>${C.radar(PILLARS.map((p) => ({ l: p[1], v: u.pillars[p[0]] })))}</div><div><div class="pillars">${PILLARS.map((p) => `<div title="${esc(p[3])}"><span class="klabel">${p[1]}</span>${bar(u.pillars[p[0]])}<span class="muted">${num(u.pillars[p[0]]) ? Math.round(u.pillars[p[0]] * 100) + 'ᵉ centile' : 'n.d.'}</span></div>`).join('')}<div><span class="klabel">Score de tri</span>${C.ring(u.score, { size: 64, stroke: 6 })}</div></div><div class="feedmeta" style="margin-top:12px">Chaque axe est un centile dans l'univers des ${U?.count || ''} actions suivies : 100 = meilleur de l'univers sur ce critère. C'est un classement relatif, pas une note absolue.</div></div></div>` : ''}
 </div>
 <div class="grid kpis six">
 ${kpi(s.is_financial ? 'ROE moyen 5 ans' : 'ROIC moyen 5 ans', pc(s.is_financial ? m.roe_avg_5y : m.roic_avg_5y), `dernier exercice ${pc(s.is_financial ? m.roe : m.roic)}`)}
@@ -321,7 +322,7 @@ ${(conv.small_holders || []).length ? `<div class="feedmeta">Positions symboliqu
     const M = (r) => r.metrics || {}, V = (r) => byTicker(r.ticker)?.val || {}, P = (r) => byTicker(r.ticker)?.pillars || {}, C = (r) => r.conviction_summary || {};
     const idx = (r, key) => { const a = (r.fundamentals?.annual || []).slice(-8); const base = a.find((y) => num(y[key]) && y[key] > 0); return a.map((y) => ({ l: (y.fy_end || '').slice(0, 4), v: base && num(y[key]) ? y[key] / base[key] * 100 : null })); };
     box.innerHTML = `${b.missing.length ? `<div class="notice">Hors univers suivi : ${b.missing.map(esc).join(', ')}</div>` : ''}
-<div class="card wide"><div class="tablewrap"><table><thead><tr><th></th>${rs.map((r) => `<th>${tickerLink(r.ticker)}<div class="feedmeta">${esc(r.name)}</div></th>`).join('')}</tr></thead><tbody>
+<div class="card wide"><div class="tablewrap"><table><thead><tr><th></th>${rs.map((r) => `<th><div class="who">${L(r.ticker)}<div class="nm">${tickerLink(r.ticker)}<div class="feedmeta">${esc(r.name)}</div></div></div></th>`).join('')}</tr></thead><tbody>
 ${line('Secteur', (r) => esc(r.sector || '—'))}
 ${line('Score de tri', (r) => { const s = byTicker(r.ticker)?.score; return num(s) ? '<b class="score">' + Math.round(s) + '</b>' : '—'; })}
 ${PILLARS.map((p) => line(p[1], (r) => bar(P(r)[p[0]]))).join('')}
@@ -365,9 +366,9 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     const match = (o) => !q || (o.ticker + ' ' + (o.name || '')).toUpperCase().includes(q);
     const ev = b.sec_events.filter((e) => match(e) && (!fd.resultsOnly || isResults(e)));
     $('feedBody').innerHTML = `<div class="grid feed3">
-<div class="card"><div class="sectionhead"><h3>Résultats et événements</h3><span class="hint">SEC · ${ev.length}</span></div>${ev.map((e) => `<div class="feeditem">${tickerLink(e.ticker)} <span class="muted">${esc(e.name)}</span><div><a href="${safeUrl(e.url)}" target="_blank" rel="noopener">${esc(evLabel(e))}</a>${isResults(e) ? ' ' + tag('RÉSULTATS', 'greenbg') : ''}</div><div class="feedmeta">${date(e.filing_date)}</div></div>`).join('') || '<div class="muted">Aucun dépôt sur la période.</div>'}</div>
-<div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">FINNHUB</span></div>${b.news === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.news.filter(match).map((n) => `<div class="feeditem">${tickerLink(n.ticker)} <a href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.headline)}</a><div class="feedmeta">${esc(n.publisher || '')} · ${date(n.published_at)}</div></div>`).join('') || '<div class="muted">Aucune actualité.</div>'}</div>
-<div class="card"><div class="sectionhead"><h3>Prochains résultats</h3><span class="hint">CALENDRIER</span></div>${b.upcoming_earnings === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.upcoming_earnings.filter(match).map((e) => `<div class="feeditem"><b>${date(e.report_date)}</b> ${tickerLink(e.ticker)} <span class="muted">${esc(e.name)}</span><div class="feedmeta">${e.hour === 'bmo' ? 'avant ouverture' : e.hour === 'amc' ? 'après clôture' : 'horaire non précisé'}${e.eps_estimate != null ? ' · BPA estimé ' + x(e.eps_estimate, 2) : ''}${e.revenue_estimate != null ? ' · CA estimé ' + money(e.revenue_estimate) : ''}</div></div>`).join('') || '<div class="muted">Aucune date annoncée.</div>'}</div></div>`;
+<div class="card"><div class="sectionhead"><h3>Résultats et événements</h3><span class="hint">SEC · ${ev.length}</span></div>${ev.map((e) => `<div class="feeditem">${L(e.ticker, 'sm')} ${tickerLink(e.ticker)} <span class="muted">${esc(e.name)}</span><div><a href="${safeUrl(e.url)}" target="_blank" rel="noopener">${esc(evLabel(e))}</a>${isResults(e) ? ' ' + tag('RÉSULTATS', 'greenbg') : ''}</div><div class="feedmeta">${date(e.filing_date)}</div></div>`).join('') || '<div class="muted">Aucun dépôt sur la période.</div>'}</div>
+<div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">FINNHUB</span></div>${b.news === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.news.filter(match).map((n) => `<div class="feeditem">${L(n.ticker, 'sm')} ${tickerLink(n.ticker)} <a href="${safeUrl(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.headline)}</a><div class="feedmeta">${esc(n.publisher || '')} · ${date(n.published_at)}</div></div>`).join('') || '<div class="muted">Aucune actualité.</div>'}</div>
+<div class="card"><div class="sectionhead"><h3>Prochains résultats</h3><span class="hint">CALENDRIER</span></div>${b.upcoming_earnings === null ? `<div class="muted">${esc(b.market_notice)}</div>` : b.upcoming_earnings.filter(match).map((e) => `<div class="feeditem"><b>${date(e.report_date)}</b> ${L(e.ticker, 'sm')} ${tickerLink(e.ticker)} <span class="muted">${esc(e.name)}</span><div class="feedmeta">${e.hour === 'bmo' ? 'avant ouverture' : e.hour === 'amc' ? 'après clôture' : 'horaire non précisé'}${e.eps_estimate != null ? ' · BPA estimé ' + x(e.eps_estimate, 2) : ''}${e.revenue_estimate != null ? ' · CA estimé ' + money(e.revenue_estimate) : ''}</div></div>`).join('') || '<div class="muted">Aucune date annoncée.</div>'}</div></div>`;
   }
   function bindFeed() {
     $('feedDays').addEventListener('change', (e) => { fd.days = Number(e.target.value); renderFeed(); });
@@ -400,7 +401,19 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     loadUniverse().then((b) => {
       const k = $('kpiStocks'); if (k) { k.textContent = b.count; $('kpiStocksMeta').textContent = 'Détenues à ≥ 1 % par au moins un gérant'; }
       const top = $('ovTop');
-      if (top) { top.className = ''; top.innerHTML = C.hbars(b.rows.filter((r) => num(r.score)).sort((p, q) => q.score - p.score).slice(0, 10).map((r) => ({ l: r.ticker + ' · ' + r.name, v: Math.round(r.score), ticker: r.ticker, sub: r.sector })), { fmt: (v) => v, max: 100 }); }
+      if (top) { top.className = 'tiles'; top.innerHTML = b.rows.filter((r) => num(r.score)).sort((p, q) => q.score - p.score).slice(0, 12).map((r) => `<a class="tile" href="#" data-ticker="${esc(r.ticker)}"><div class="top">${L(r.ticker)}<div style="min-width:0"><div class="tk">${esc(r.ticker)}</div><div class="sub">${esc(r.name)}</div></div><span style="margin-left:auto">${C.ring(r.score, { size: 40, stroke: 4 })}</span></div><div class="sub">${(r.conviction?.holders_n || 0)} gérant(s) à ≥ 1 %</div><div class="sub">${r.is_financial ? 'ROE' : 'ROIC'} ${pc(r.is_financial ? r.metrics?.roe_avg_5y : r.metrics?.roic_avg_5y, 0)} · CA ${pc(r.metrics?.revenue_cagr_5y, 0)}/an</div></a>`).join(''); }
+      const sec = $('ovSectors');
+      if (sec) {
+        const grp = (r) => { const t = (r.sector || '').toLowerCase(); return /semicond|computer|software|prepackaged|electronic|communications equip|data/.test(t) ? 'Technologie' : /bank|insur|credit|financ|invest|broker|security|real estate|reit/.test(t) ? 'Finance & immobilier' : /pharm|biolog|medical|health|surgical|diagnos|labor/.test(t) ? 'Santé' : /retail|eating|apparel|footwear|beverage|food|soap|cigar|hotel|amusement|motor vehicle|toys/.test(t) ? 'Consommation' : /oil|gas|petrol|coal|mining|gold|electric|steel|chemic|aluminum|lumber/.test(t) ? 'Énergie & matériaux' : /rail|air|trucking|transport|machinery|aircraft|construction|engine|ship|waste|refuse/.test(t) ? 'Industrie & transport' : /cable|television|radio|telephone|newspaper|broadcast/.test(t) ? 'Médias & télécoms' : 'Autres'; };
+        const agg = {}; for (const r of b.rows) { const n = r.conviction?.holders_n || 0; if (n) agg[grp(r)] = (agg[grp(r)] || 0) + n; }
+        sec.className = ''; sec.innerHTML = C.donut(Object.entries(agg).sort((p, q) => q[1] - p[1]).map(([l, v]) => ({ l, v })), { fmt: (v) => v + ' lignes', center: Object.values(agg).reduce((p, q) => p + q, 0) });
+      }
+      const mv = $('ovMoves');
+      if (mv) {
+        const net = b.rows.map((r) => { const c = r.conviction || {}; return { l: r.ticker + ' · ' + r.name, ticker: r.ticker, v: (c.new_n || 0) + (c.added_n || 0) - (c.reduced_n || 0) - (c.exited_n || 0) }; }).filter((d) => d.v);
+        net.sort((p, q) => q.v - p.v);
+        mv.className = ''; mv.innerHTML = C.diverging([...net.slice(0, 6), ...net.slice(-4).reverse().filter((d) => d.v < 0).reverse()]);
+      }
       document.dispatchEvent(new Event('desk:universe'));
     }).catch(() => {});
   }
