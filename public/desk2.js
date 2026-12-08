@@ -101,11 +101,28 @@
   const byTicker = (t) => U?.rows.find((r) => r.ticker === t);
 
   /* ---------- Navigation ---------- */
-  function openView(id) { const b = document.querySelector(`#nav button[data-view="${id}"]`); if (b) b.click(); window.scrollTo(0, 0); }
-  window.openStock = (t) => { openView('stock'); renderStock(t); };
+  const activeView = () => document.querySelector('#nav button.active')?.dataset.view;
+  function showView(id) { const b = document.querySelector(`#nav button[data-view="${id}"]`); if (b && activeView() !== id) { routing = true; b.click(); routing = false; } window.scrollTo({ top: 0 }); }
+  let routing = false;
+  function route() {
+    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    const [v, arg] = h.split('/');
+    if (v === 'action' && arg) { closeDrawer(); showView('stock'); if (current !== arg.toUpperCase()) renderStock(arg.toUpperCase()); return; }
+    if (v && document.querySelector(`#nav button[data-view="${v}"]`)) showView(v);
+    else if (!v) showView('overview');
+  }
+  const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+  const openView = (id) => go('#/' + id);
+  window.openStock = (t) => { current = null; go('#/action/' + encodeURIComponent(t.toUpperCase())); };
+  window.addEventListener('hashchange', route);
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ticker]');
-    if (a) { e.preventDefault(); window.openStock(a.dataset.ticker); return; }
+    if (a) {
+      e.preventDefault();
+      // Dans le screener : aperçu rapide sans quitter la page ; ailleurs : fiche complète.
+      if (a.closest('#stocks') && !a.closest('#drawer')) openDrawer(a.dataset.ticker); else window.openStock(a.dataset.ticker);
+      return;
+    }
     // Lignes de portefeuille / Smart Money : CUSIP → fiche si l'émetteur est suivi.
     const td = e.target.closest('#pfBody td, #smartResults td');
     if (td && U) {
@@ -116,6 +133,7 @@
   });
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.view;
+    if (!routing) { const want = v === 'stock' && current ? '#/action/' + current : '#/' + v; if (location.hash !== want) history.pushState(null, '', want); }
     if (v === 'stocks') renderStocks();
     if (v === 'compare') renderCompare();
     if (v === 'feed') renderFeed();
@@ -125,12 +143,30 @@
   const bar = (v) => num(v) ? `<span class="pbar"><i style="width:${Math.round(v * 100)}%"></i></span>` : '<span class="muted">—</span>';
   const tag = (t, cls = '') => `<span class="tag ${cls}">${esc(t)}</span>`;
 
+  /* ---------- Panneau d'aperçu (screener) ---------- */
+  function openDrawer(t) {
+    const r = byTicker(t); if (!r) { window.openStock(t); return; }
+    const m = r.metrics || {}, c = r.conviction || {}, v = r.val || {};
+    const k = (l, val) => `<div class="card mini"><div class="klabel">${l}</div><div class="kvalue sm">${val}</div></div>`;
+    $('drawerBody').innerHTML = `<div class="eyebrow">${esc(r.sector || '')}</div><h2 style="font-family:var(--serif);margin:6px 0 2px">${esc(r.name)}</h2><div class="muted">${esc(r.ticker)} · score de tri <b class="score">${num(r.score) ? Math.round(r.score) : '—'}</b>/100</div>
+${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
+<div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${k(r.is_financial ? 'ROE 5 ans' : 'ROIC 5 ans', pc(r.is_financial ? m.roe_avg_5y : m.roic_avg_5y))}${k('CA 5 ans / an', `<span class="${tone(m.revenue_cagr_5y)}">${pc(m.revenue_cagr_5y)}</span>`)}${k('Marge op. 5 ans', pc(m.op_margin_avg_5y))}${k('Rendement FCF', pc(v.fcf_yield))}${k('P/E glissant', x(v.pe, 1))}${k('Capitalisation', money(v.cap))}</div>
+<div class="feedmeta" style="margin:12px 0">${c.holders_n || 0} gérant(s) à ≥ 1 %${c.top10_n ? ', dont ' + c.top10_n + ' en top 10' : ''}${c.new_n ? ' · ' + c.new_n + ' nouvelle(s) position(s)' : ''}${c.added_n ? ' · ' + c.added_n + ' renforcement(s)' : ''}${c.reduced_n ? ' · ' + c.reduced_n + ' allègement(s)' : ''}</div>
+<div class="filters"><button class="btn" id="drOpen">Ouvrir la fiche complète →</button><button class="btn" id="drPick">${picked.has(r.ticker) ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'}</button></div>`;
+    $('drOpen').onclick = () => window.openStock(r.ticker);
+    $('drPick').onclick = () => { if (picked.has(r.ticker)) picked.delete(r.ticker); else if (picked.size < 4) picked.add(r.ticker); drawStocks(); openDrawer(r.ticker); };
+    $('drawer').classList.add('open'); $('drawerShade').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false');
+  }
+  function closeDrawer() { $('drawer')?.classList.remove('open'); $('drawerShade')?.classList.remove('open'); $('drawer')?.setAttribute('aria-hidden', 'true'); }
+  window.tickerForCusip = (cusip) => (U && cusip ? U.rows.find((r) => r.cusip6 === String(cusip).slice(0, 6))?.ticker : undefined);
+  window.deskUniverse = () => loadUniverse();
+
   /* ---------- Vue Actions (screener) ---------- */
   const sel = { q: '', sector: '', minHolders: 1, noFin: false, moves: false, sort: 'score', dir: -1 };
   const picked = new Set();
   async function renderStocks() {
     const box = $('stocksBody');
-    if (!U) { box.className = 'empty'; box.textContent = 'Chargement de l\'univers…'; }
+    if (!U) skel(box, 8);
     try { await loadUniverse(); } catch (e) { box.className = 'empty'; box.textContent = 'Erreur : ' + e.message; return; }
     box.className = '';
     const sectors = [...new Set(U.rows.map((r) => r.sector).filter(Boolean))].sort();
@@ -151,6 +187,9 @@
     rows = rows.sort((a, b) => { const va = key(a), vb = key(b); if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return (va < vb ? -1 : va > vb ? 1 : 0) * sel.dir; });
     const th = (k, label, title = '') => `<th data-sort="${k}" title="${esc(title)}" class="sortable">${label}${sel.sort === k ? (sel.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`;
     $('stkCount').textContent = `${rows.length} / ${U.count} actions`;
+    const sc = $('stkScatter');
+    if (sc) sc.innerHTML = C.scatter(rows.map((r) => ({ ticker: r.ticker, l: r.ticker, x: r.pillars.value, y: r.pillars.quality, s: r.conviction?.holders_n || 0, hi: num(r.score) && r.score >= 70 })),
+      { W: 1200, h: 400, xl: 'Valorisation (centile, haut = moins cher)', yl: 'Qualité (centile)', tip: (p) => { const r = byTicker(p.ticker); return `${r.ticker} — ${r.name}\nQualité ${Math.round(p.y * 100)} · Valorisation ${Math.round(p.x * 100)} · ${p.s} gérant(s) · score ${num(r.score) ? Math.round(r.score) : '—'}`; } });
     $('stkCompare').disabled = picked.size < 2;
     $('stkCompare').textContent = `Comparer (${picked.size}/4)`;
     $('stocksBody').innerHTML = `<div class="tablewrap"><table class="stk"><thead><tr><th></th>${th('ticker', 'Action')}${th('score', 'Score', 'Moyenne pondérée des piliers disponibles (au moins 3), en centile de l\'univers suivi')}${PILLARS.map((p) => th(p[0], p[1], p[3])).join('')}${th('holders', 'Gérants ≥1 %')}<th>Mouvements</th>${th('roic', 'ROIC/ROE 5a')}${th('cagr', 'CA 5a')}${th('margin', 'Marge op. 5a')}${th('fcfy', 'Rdt FCF')}${th('pe', 'P/E')}${th('cap', 'Capi.')}<th>Résultats</th></tr></thead><tbody>${
@@ -189,38 +228,18 @@
     $('stkCompare').addEventListener('click', () => { cmp.tickers = [...picked]; openView('compare'); });
   }
 
-  /* ---------- Graphiques SVG ---------- */
-  function bars(series, { cur = 'USD', pct = false, h = 120 } = {}) {
-    const pts = series.filter((p) => num(p.v));
-    if (pts.length < 2) return '<div class="muted">Historique insuffisant.</div>';
-    const W = 520, pad = 22, bw = (W - pad * 2) / series.length;
-    const max = Math.max(0, ...pts.map((p) => p.v)), min = Math.min(0, ...pts.map((p) => p.v)), span = max - min || 1;
-    const y = (v) => pad + (max - v) / span * (h - pad * 2);
-    return `<svg viewBox="0 0 ${W} ${h}" class="chart">${series.map((p, i) => {
-      if (!num(p.v)) return '';
-      const x0 = pad + i * bw + bw * 0.15, top = Math.min(y(p.v), y(0)), hh = Math.abs(y(p.v) - y(0));
-      return `<rect x="${x0}" y="${top}" width="${bw * 0.7}" height="${Math.max(hh, 1)}" fill="${p.v >= 0 ? 'var(--green)' : 'var(--red)'}" opacity=".75"><title>${esc(p.l)} : ${pct ? pc(p.v) : money(p.v, cur)}</title></rect><text x="${x0 + bw * 0.35}" y="${h - 4}" text-anchor="middle" class="ctick">${esc(p.l)}</text>`;
-    }).join('')}<line x1="${pad}" x2="${W - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/></svg>`;
-  }
-  function lines(sets, { h = 200 } = {}) {
-    const labels = [...new Set(sets.flatMap((s) => s.pts.map((p) => p.l)))].sort();
-    const all = sets.flatMap((s) => s.pts.map((p) => p.v)).filter(num);
-    if (labels.length < 2 || !all.length) return '<div class="muted">Historique insuffisant.</div>';
-    const W = 620, pad = 30, max = Math.max(...all), min = Math.min(...all), span = max - min || 1;
-    const X = (l) => pad + labels.indexOf(l) / (labels.length - 1) * (W - pad * 2), Y = (v) => pad / 2 + (max - v) / span * (h - pad * 1.5);
-    const colors = ['var(--green)', 'var(--blue)', 'var(--amber)', 'var(--red)'];
-    return `<svg viewBox="0 0 ${W} ${h}" class="chart">${labels.map((l) => `<text x="${X(l)}" y="${h - 4}" text-anchor="middle" class="ctick">${esc(l)}</text>`).join('')}
-${[max, min].map((v) => `<text x="2" y="${Y(v) + 3}" class="ctick">${x(v, 0)}</text>`).join('')}
-${sets.map((s, i) => `<polyline fill="none" stroke="${colors[i]}" stroke-width="2" points="${s.pts.filter((p) => num(p.v)).map((p) => `${X(p.l)},${Y(p.v)}`).join(' ')}"><title>${esc(s.name)}</title></polyline>`).join('')}</svg>
-<div class="legend">${sets.map((s, i) => `<span><i style="background:${colors[i]}"></i>${esc(s.name)}</span>`).join('')}</div>`;
-  }
+  /* ---------- Graphiques : public/charts.js ---------- */
+  const C = window.Charts;
+  const bars = (series, { cur = 'USD', pct = false } = {}) => C.bars(series, { fmt: (v) => (pct ? pc(v) : money(v, cur)) });
+  const lines = (sets, opt = {}) => C.lines(sets, opt);
+  const skel = (el, n, blk) => C.skel(el, n, blk);
 
   /* ---------- Vue Fiche ---------- */
   let current = null;
   async function renderStock(t) {
     const box = $('stockBody');
     if (!t) { box.className = 'empty'; box.innerHTML = 'Choisis une action dans le screener, un portefeuille, Smart Money ou la recherche ci-dessus.'; return; }
-    current = t; box.className = 'empty'; box.textContent = 'Chargement de ' + t + '…';
+    current = t; skel(box, 10, true);
     let s;
     try { [s] = await Promise.all([api('/api/v1/stocks/' + encodeURIComponent(t)), loadUniverse().catch(() => null)]); }
     catch (e) { box.textContent = 'Erreur : ' + e.message; return; }
@@ -238,7 +257,7 @@ ${sets.map((s, i) => `<polyline fill="none" stroke="${colors[i]}" stroke-width="
 <div class="card wide"><div class="sectionhead"><div><h3 style="margin:0">${esc(s.name)} <span class="muted">· ${esc(s.ticker)}</span></h3><div class="feedmeta">${esc(s.sector || 'Secteur non déclaré')} · exercice clos ${esc((s.fiscal_year_end || '').replace(/(\d\d)(\d\d)/, '$2/$1'))} · ${esc(s.taxonomy || '')} ${esc(cur)} · <a href="${safeUrl(s.sec_url)}" target="_blank" rel="noopener">dépôts SEC ↗</a></div></div>
 <div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} ${esc(q.currency || '')} <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
 ${s.status !== 'ok' ? `<div class="notice"><b>Données partielles :</b> ${esc(s.status_note || '')}</div>` : ''}
-${u ? `<div class="pillars">${PILLARS.map((p) => `<div title="${esc(p[3])}"><span class="klabel">${p[1]}</span>${bar(u.pillars[p[0]])}<span class="muted">${num(u.pillars[p[0]]) ? Math.round(u.pillars[p[0]] * 100) + 'ᵉ centile' : 'n.d.'}</span></div>`).join('')}<div><span class="klabel">Score de tri</span><b class="score">${num(u.score) ? Math.round(u.score) : '—'}</b><span class="muted">/ 100, relatif à l'univers</span></div></div>` : ''}
+${u ? `<div class="grid" style="grid-template-columns:minmax(220px,300px) 1fr;align-items:center;gap:20px;margin-top:10px"><div>${C.radar(PILLARS.map((p) => ({ l: p[1], v: u.pillars[p[0]] })))}</div><div><div class="pillars">${PILLARS.map((p) => `<div title="${esc(p[3])}"><span class="klabel">${p[1]}</span>${bar(u.pillars[p[0]])}<span class="muted">${num(u.pillars[p[0]]) ? Math.round(u.pillars[p[0]] * 100) + 'ᵉ centile' : 'n.d.'}</span></div>`).join('')}<div><span class="klabel">Score de tri</span><b class="score">${num(u.score) ? Math.round(u.score) : '—'}</b><span class="muted">/ 100, relatif à l'univers</span></div></div><div class="feedmeta" style="margin-top:12px">Chaque axe est un centile dans l'univers des ${U?.count || ''} actions suivies : 100 = meilleur de l'univers sur ce critère. C'est un classement relatif, pas une note absolue.</div></div></div>` : ''}
 </div>
 <div class="grid kpis six">
 ${kpi(s.is_financial ? 'ROE moyen 5 ans' : 'ROIC moyen 5 ans', pc(s.is_financial ? m.roe_avg_5y : m.roic_avg_5y), `dernier exercice ${pc(s.is_financial ? m.roe : m.roic)}`)}
@@ -257,6 +276,18 @@ ${kpi('Prochains résultats', s.next_earnings?.[0] ? date(s.next_earnings[0].rep
 <div class="grid two">
 <div class="card"><div class="sectionhead"><h3>Chiffre d'affaires</h3><span class="hint">${esc(cur)} · exercices</span></div>${bars(a.map((r) => ({ l: yr(r), v: r.revenue })), { cur })}</div>
 <div class="card"><div class="sectionhead"><h3>${s.is_financial ? 'Résultat net' : 'Free cash flow'}</h3><span class="hint">${s.is_financial ? 'RN' : 'flux opérationnel − investissements'}</span></div>${bars(a.map((r) => ({ l: yr(r), v: s.is_financial ? r.net_income : r.fcf })), { cur })}</div>
+</div>
+<div class="grid two">
+<div class="card"><div class="sectionhead"><h3>Marges</h3><span class="hint">% DU CHIFFRE D'AFFAIRES</span></div>${lines([
+  ...(s.is_financial ? [] : [{ name: 'Marge opérationnelle', pts: a.map((r) => ({ l: yr(r), v: num(r.operating_income) && num(r.revenue) && r.revenue ? r.operating_income / r.revenue : null })) }]),
+  { name: 'Marge nette', pts: a.map((r) => ({ l: yr(r), v: num(r.net_income) && num(r.revenue) && r.revenue ? r.net_income / r.revenue : null })) },
+  ...(s.is_financial ? [] : [{ name: 'Marge FCF', pts: a.map((r) => ({ l: yr(r), v: num(r.fcf) && num(r.revenue) && r.revenue ? r.fcf / r.revenue : null })) }]),
+], { fmt: (vv) => pc(vv, 0) })}</div>
+<div class="card"><div class="sectionhead"><h3>Poids chez les gérants</h3><span class="hint">13F ${esc(conv.period || '')} VS ${esc(conv.previous_period || '')}</span></div>${C.pairs((conv.holders || []).map((h) => ({ l: h.name, now: h.weight, before: h.previous_weight })))}</div>
+</div>
+<div class="grid two">
+<div class="card"><div class="sectionhead"><h3>BPA dilué</h3><span class="hint">AJUSTÉ DES SPLITS · ${esc(cur)}</span></div>${bars(a.map((r) => ({ l: yr(r), v: r.eps_diluted })), { cur })}</div>
+<div class="card"><div class="sectionhead"><h3>Actions diluées</h3><span class="hint">MILLIONS · BAISSE = RACHATS</span></div>${C.bars(a.map((r) => ({ l: yr(r), v: num(r.shares_diluted) ? r.shares_diluted / 1e6 : null })), { fmt: (vv) => x(vv, 0) + ' M' })}</div>
 </div>
 <div class="card wide"><div class="sectionhead"><h3>Historique annuel</h3><span class="hint">REPORTED (10-K / 20-F) · FCF ET MARGES CALCULÉS</span></div><div class="tablewrap"><table><thead><tr><th>Exercice</th>${a.map((r) => `<th>${yr(r)}</th>`).join('')}</tr></thead><tbody>
 ${row('Chiffre d\'affaires', 'revenue', mf)}${row('Résultat opérationnel', 'operating_income', mf)}${row('Marge opérationnelle', 'operating_income', (vv, r) => pc(num(vv) && num(r.revenue) && r.revenue ? vv / r.revenue : null))}${row('Résultat net', 'net_income', mf)}${row('BPA dilué', 'eps_diluted', (vv) => x(vv, 2))}${row('Flux opérationnel', 'cfo', mf)}${row('Investissements', 'capex', (vv) => mf(num(vv) ? -Math.abs(vv) : null))}${row('Free cash flow', 'fcf', mf)}${row('Dividendes versés', 'dividends', mf)}${row('Rachats d\'actions', 'buybacks', mf)}${row('Actions diluées (moy.)', 'shares_diluted', (vv) => num(vv) ? (vv / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' M' : '—')}${row('Capitaux propres', 'equity', mf)}${row('Trésorerie', 'cash', mf)}${row('Dette financière', 'debt', mf)}
@@ -281,7 +312,7 @@ ${(conv.small_holders || []).length ? `<div class="feedmeta">Positions symboliqu
     $('cmpInput').value = cmp.tickers.join(', ');
     try { await loadUniverse(); $('cmpList').innerHTML = U.rows.map((r) => `<option value="${esc(r.ticker)}">${esc(r.name)}</option>`).join(''); } catch (e) { /* liste facultative */ }
     if (!cmp.tickers.length) { box.className = 'empty'; box.textContent = 'Saisis 2 à 4 tickers, ou coche des actions dans le screener.'; return; }
-    box.className = 'empty'; box.textContent = 'Chargement…';
+    skel(box, 8);
     let b;
     try { b = await api('/api/v1/compare?tickers=' + encodeURIComponent(cmp.tickers.join(','))); } catch (e) { box.textContent = 'Erreur : ' + e.message; return; }
     box.className = '';
@@ -311,8 +342,8 @@ ${line('Gérants ≥ 1 %', (r) => (C(r).holders_n ?? 0) + (C(r).top10_n ? ' (' +
 ${line('Mouvements du trimestre', (r) => `+${C(r).new_n || 0} / ↑${C(r).added_n || 0} / ↓${C(r).reduced_n || 0} / ×${C(r).exited_n || 0}`)}
 ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
 </tbody></table></div><div class="feedmeta">+ nouvelles · ↑ renforcées · ↓ allégées · × absentes du dernier dépôt. Les ratios de valorisation ne sont calculés que pour des comptes en USD.</div></div>
-<div class="grid two"><div class="card"><div class="sectionhead"><h3>Chiffre d'affaires, base 100</h3><span class="hint">PREMIER EXERCICE COMMUN</span></div>${lines(rs.map((r) => ({ name: r.ticker, pts: idx(r, 'revenue') })))}</div>
-<div class="card"><div class="sectionhead"><h3>Marge opérationnelle (%)</h3></div>${lines(rs.filter((r) => !r.is_financial).map((r) => ({ name: r.ticker, pts: (r.fundamentals?.annual || []).slice(-8).map((y) => ({ l: (y.fy_end || '').slice(0, 4), v: num(y.operating_income) && num(y.revenue) && y.revenue ? y.operating_income / y.revenue * 100 : null })) })))}</div></div>`;
+<div class="grid two"><div class="card"><div class="sectionhead"><h3>Chiffre d'affaires, base 100</h3><span class="hint">PREMIER EXERCICE COMMUN</span></div>${lines(rs.map((r) => ({ name: r.ticker, pts: idx(r, 'revenue') })), { fmt: (vv) => x(vv, 0) })}</div>
+<div class="card"><div class="sectionhead"><h3>Marge opérationnelle</h3></div>${lines(rs.filter((r) => !r.is_financial).map((r) => ({ name: r.ticker, pts: (r.fundamentals?.annual || []).slice(-8).map((y) => ({ l: (y.fy_end || '').slice(0, 4), v: num(y.operating_income) && num(y.revenue) && y.revenue ? y.operating_income / y.revenue : null })) })), { fmt: (vv) => pc(vv, 0) })}</div></div>`;
   }
   function bindCompare() {
     const go = () => { cmp.tickers = [...new Set($('cmpInput').value.toUpperCase().split(/[\s,;]+/).filter(Boolean))].slice(0, 4); renderCompare(); };
@@ -325,7 +356,7 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
   let feedData = null;
   async function renderFeed() {
     const box = $('feedBody');
-    box.className = 'empty'; box.textContent = 'Chargement…';
+    skel(box, 8);
     try { feedData = await api('/api/v1/feed?days=' + fd.days); } catch (e) { box.textContent = 'Erreur : ' + e.message; return; }
     box.className = ''; drawFeed();
   }
@@ -354,8 +385,23 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
   }
   function init() {
     bindStocks(); bindCompare(); bindFeed(); bindSearch();
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('globalSearch').focus(); $('globalSearch').select(); }
+      if (e.key === 'Escape') closeDrawer();
+    });
+    $('drawerShade')?.addEventListener('click', closeDrawer);
+    document.querySelector('#drawer .close')?.addEventListener('click', closeDrawer);
+    $('stkView')?.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-mode]'); if (!b) return;
+      $('stkView').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      $('stkScatterCard').style.display = b.dataset.mode === 'table' ? 'none' : '';
+    });
+    route();
     loadUniverse().then((b) => {
       const k = $('kpiStocks'); if (k) { k.textContent = b.count; $('kpiStocksMeta').textContent = 'Détenues à ≥ 1 % par au moins un gérant'; }
+      const top = $('ovTop');
+      if (top) { top.className = ''; top.innerHTML = C.hbars(b.rows.filter((r) => num(r.score)).sort((p, q) => q.score - p.score).slice(0, 10).map((r) => ({ l: r.ticker + ' · ' + r.name, v: Math.round(r.score), ticker: r.ticker, sub: r.sector })), { fmt: (v) => v, max: 100 }); }
+      document.dispatchEvent(new Event('desk:universe'));
     }).catch(() => {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
