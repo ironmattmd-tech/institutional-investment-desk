@@ -28,7 +28,9 @@ async function fh<T>(path: string, params: Record<string, string>): Promise<T | 
     const wait = last + 1050 - Date.now(); // ≤ 57 appels/min, sous la limite de 60
     if (wait > 0) await sleep(wait);
     last = Date.now(); calls++;
-    const r = await fetch(url, { headers: { "X-Finnhub-Token": KEY! } });
+    let r: Response;
+    try { r = await fetch(url, { headers: { "X-Finnhub-Token": KEY! } }); }
+    catch (e) { await sleep(3000 * attempt); if (attempt === 4) { problems.push(`Finnhub ${path} ${params.symbol ?? ""} : réseau (${(e as Error).message})`); return null; } continue; } // coupure réseau : on réessaie au lieu d'interrompre toute la collecte
     if (r.ok) return await r.json() as T;
     if (r.status === 429) { await sleep(30_000 * attempt); continue; }
     if (r.status === 401 || r.status === 403) { disabled.add(path); problems.push(`Finnhub ${path} : accès refusé (${r.status}) — endpoint non inclus dans l'offre ou clé invalide`); return null; }
