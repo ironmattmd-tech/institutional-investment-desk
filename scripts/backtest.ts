@@ -105,8 +105,9 @@ async function yahoo(ticker: string): Promise<Series | null> {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?period1=1356998400&period2=${Math.floor(Date.now() / 1000)}&interval=1d&events=div%7Csplit&includeAdjustedClose=true`;
   for (let attempt = 1; attempt <= 5; attempt++) {
     let r: Response;
-    try { r = await fetch(url, { headers: UA }); } catch { await sleep(2000 * attempt); continue; }
+    try { r = await fetch(url, { headers: UA }); } catch (e) { if (attempt === 1) console.log(`Yahoo ${ticker} : ${(e as Error).message}`); await sleep(2000 * attempt); continue; }
     await sleep(350);
+    if (!r.ok && attempt === 1) console.log(`Yahoo ${ticker} : HTTP ${r.status} ${(await r.clone().text()).slice(0, 160)}`);
     if (r.status === 429 || r.status >= 500) { await sleep(5000 * attempt); continue; }
     if (r.status === 404) { writeJ(p, { none: true, at: today }); return null; }
     if (!r.ok) { problems.push(`Yahoo ${ticker} : HTTP ${r.status}`); return null; }
