@@ -1,0 +1,57 @@
+name: backtest
+# Backtest des portefeuilles clones 13F (docs/BACKTEST_PROTOCOL.md). Manuel uniquement.
+# Résultats : résumé du run + branche backtest-results (docs/backtest/REPORT.md et results.json).
+on:
+  workflow_dispatch:
+    inputs:
+      limit_filers:
+        description: "Limiter à N déclarants (0 = tous) pour un essai"
+        type: number
+        default: 0
+      publish:
+        description: "Publier les résultats sur la branche backtest-results"
+        type: boolean
+        default: true
+
+concurrency: { group: backtest, cancel-in-progress: false }
+permissions: { contents: write }
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Cache des téléchargements (13F, cours, fondamentaux)
+        uses: actions/cache@v4
+        with:
+          path: .bt
+          key: backtest-v1-${{ github.run_id }}
+          restore-keys: backtest-v1-
+      - name: Identifiant D1
+        run: node scripts/ensure-d1.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Backtest
+        run: NODE_OPTIONS=--max-old-space-size=6144 npx tsx scripts/backtest.ts --limit-filers=${{ inputs.limit_filers }}
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          OPENFIGI_API_KEY: ${{ secrets.OPENFIGI_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Publication sur la branche backtest-results
+        if: ${{ inputs.publish && inputs.limit_filers == 0 }}
+        run: |
+          cp -r docs/backtest /tmp/bt-out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan backtest-results
+          git rm -rq --cached .
+          mkdir -p out && cp -r /tmp/bt-out/* out/ && cp docs/BACKTEST_PROTOCOL.md out/
+          git add out
+          git commit -qm "Résultats du backtest ${{ github.run_id }}"
+          git push -fq origin HEAD:backtest-results
