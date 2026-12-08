@@ -65,10 +65,28 @@ export interface Position {
   incomplete: boolean;
 }
 
+/**
+ * Certains déclarants (ex. Baupost, Duquesne) déclarent encore en milliers de dollars après le
+ * passage au dollar de 2023. On le détecte par dépôt : si le prix implicite médian (valeur / actions)
+ * des lignes en actions est sous 1 $, l'unité réelle est le millier.
+ */
+export function thousandsFilings(holdings: HoldingRec[]): Set<string> {
+  const px = new Map<string, number[]>();
+  for (const h of holdings) {
+    if (h.value_unit !== "USD" || h.share_type !== "SH" || h.put_call || !h.value_reported || !h.shares_or_principal) continue;
+    (px.get(h.filing_id) ?? px.set(h.filing_id, []).get(h.filing_id)!).push(h.value_reported / h.shares_or_principal);
+  }
+  const out = new Set<string>();
+  for (const [f, a] of px) { a.sort((x, y) => x - y); if (a.length >= 3 && a[a.length >> 1] < 1) out.add(f); }
+  return out;
+}
+
 /** Agrège les lignes (plusieurs lignes par titre selon discrétion / autres gérants). */
 export function aggregate(holdings: HoldingRec[]): { positions: Position[]; equity_total_usd: number; options_notional_usd: number } {
   const map = new Map<string, Position>();
-  for (const h of holdings) {
+  const k = thousandsFilings(holdings);
+  for (const h0 of holdings) {
+    const h = k.has(h0.filing_id) ? { ...h0, value_unit: "USD_THOUSANDS" as const } : h0;
     const key = [h.cusip, h.share_type ?? "", h.put_call ?? ""].join("|");
     let p = map.get(key);
     if (!p) {

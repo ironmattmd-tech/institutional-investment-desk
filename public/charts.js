@@ -180,9 +180,13 @@
       + `<text x="${X(-1) + 8}" y="${Y(1) - 7}" class="ctick" style="fill:#F2777A">${esc(tl)}</text><text x="${X(1) - 8}" y="${Y(1) - 7}" text-anchor="end" class="ctick" style="fill:#4FD6A0">${esc(tr)}</text>`;
     const grid = `<line x1="${X(0)}" x2="${X(0)}" y1="${Y(0)}" y2="${Y(1)}" stroke="rgba(148,178,230,.25)" stroke-dasharray="3 4"/><line x1="${X(-1)}" x2="${X(1)}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="rgba(148,178,230,.12)"/><line x1="${X(-1)}" x2="${X(1)}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(148,178,230,.12)"/>`
       + `<text x="${X(-1)}" y="${h - 18}" class="ctick">négatif</text><text x="${X(0)}" y="${h - 18}" text-anchor="middle" class="ctick">0</text><text x="${X(1)}" y="${h - 18}" text-anchor="end" class="ctick">positif</text>`;
+    const placed = [];
     const dots = p.sort((a, b) => (b.s || 0) - (a.s || 0)).map((d) => {
       const r = 4 + 9 * Math.sqrt((d.s || 0) / smax), col = d.x > 0 ? '#4FD6A0' : d.x < 0 ? '#F2777A' : 'rgba(143,179,217,.8)';
-      return `<g class="hov" opacity=".85" data-ticker="${esc(d.ticker)}"><circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${r}" fill="${col}" fill-opacity=".55" stroke="${col}" stroke-width="1.2"><title>${esc(tip(d))}</title></circle>${r > 7 || Math.abs(d.x) > 0.4 || d.y > 0.5 ? `<text x="${d.x > 0.7 ? X(d.x) - r - 2 : X(d.x) + r + 2}" y="${Y(d.y) + 3}" text-anchor="${d.x > 0.7 ? 'end' : 'start'}" class="ctick" style="fill:#D9D2C1">${esc(d.l)}</text>` : ''}</g>`;
+      // Étiquette seulement si elle ne chevauche pas une étiquette déjà posée (les plus gros points d'abord).
+      const lx = X(d.x), ly = Y(d.y), free = !placed.some((q) => Math.abs(q[0] - lx) < 70 && Math.abs(q[1] - ly) < 14);
+      const lab = free && (r > 7 || Math.abs(d.x) > 0.4 || d.y > 0.5); if (lab) placed.push([lx, ly]);
+      return `<g class="hov" opacity=".85" data-ticker="${esc(d.ticker)}"><circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${r}" fill="${col}" fill-opacity=".55" stroke="${col}" stroke-width="1.2"><title>${esc(tip(d))}</title></circle>${lab ? `<text x="${d.x > 0.7 ? X(d.x) - r - 2 : X(d.x) + r + 2}" y="${Y(d.y) + 3}" text-anchor="${d.x > 0.7 ? 'end' : 'start'}" class="ctick" style="fill:#D9D2C1">${esc(d.l)}</text>` : ''}</g>`;
     }).join('');
     return `<svg viewBox="0 0 ${W} ${h}" class="chart">${bg}${grid}${dots}<text x="${(L + W - R) / 2}" y="${h - 3}" text-anchor="middle" class="ctick">${esc(xl)} →</text><text x="12" y="${(T + h - B) / 2}" transform="rotate(-90 12 ${(T + h - B) / 2})" text-anchor="middle" class="ctick">${esc(yl)} →</text></svg>`;
   }

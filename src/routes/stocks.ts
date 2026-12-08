@@ -49,7 +49,7 @@ const companyJson = (r: Record<string, string | number | null>, market: boolean,
 
 /** GET /api/v1/stocks/:ticker — fiche complète. */
 export async function stock(env: Env, tickerRaw: string): Promise<Response> {
-  const ticker = decodeURIComponent(tickerRaw).toUpperCase();
+  const ticker = decodeURIComponent(tickerRaw).toUpperCase().replace(/[./]/g, "-");
   if (!TICKER.test(ticker)) return error(400, "bad_ticker", "Ticker invalide.");
   const market = isProtected(env);
   const [r] = await detailRows(env, [ticker]);

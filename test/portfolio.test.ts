@@ -58,3 +58,15 @@ describe("variations trimestrielles", () => {
     expect(previousQuarterEnd("2026-06-30")).toBe("2026-03-31");
   });
 });
+
+describe("unité déclarée erronée (milliers après 2023)", () => {
+  const H = (f: string, v: number, sh: number): HoldingRec => ({ filing_id: f, cusip: "C" + v, issuer_name: "X", class_title: "COM", value_reported: v, value_unit: "USD", shares_or_principal: sh, share_type: "SH", put_call: null });
+  it("prix implicite médian < 1 $ : valeurs multipliées par 1000", () => {
+    const r = aggregate([H("k", 932781, 3743854), H("k", 100, 1000), H("k", 50, 400)]);
+    expect(r.equity_total_usd).toBe(932931000);
+  });
+  it("dépôt en dollars inchangé", () => {
+    const r = aggregate([H("d", 932781000, 3743854), H("d", 100000, 1000), H("d", 50000, 400)]);
+    expect(r.equity_total_usd).toBe(932931000);
+  });
+});

@@ -109,7 +109,8 @@
   function route() {
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     const [v, arg] = h.split('/');
-    if (v === 'action' && arg) { closeDrawer(); showView('stock'); if (current !== arg.toUpperCase()) renderStock(arg.toUpperCase()); return; }
+    closeDrawer();
+    if (v === 'action' && arg) { showView('stock'); if (current !== arg.toUpperCase()) renderStock(arg.toUpperCase()); return; }
     if (v && document.querySelector(`#nav button[data-view="${v}"]`)) showView(v);
     else if (!v) showView('hub');
   }
@@ -292,7 +293,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     const mf = (v) => money(v, cur);
     box.innerHTML = `
 <div class="card wide"><div class="sectionhead"><div class="who">${C.logo(s.ticker, s.logo, 'lg')}<div><h3 style="margin:0;font-size:22px">${esc(s.name)} <span class="muted">· ${esc(s.ticker)}</span></h3><div class="feedmeta">${esc(s.sector || 'Secteur non déclaré')} · exercice clos ${esc((s.fiscal_year_end || '').replace(/(\d\d)(\d\d)/, '$2/$1'))} · ${esc(s.taxonomy || '')} ${esc(cur)} · <a href="${safeUrl(s.sec_url)}" target="_blank" rel="noopener">dépôts SEC ↗</a>${s.web_url ? ` · <a href="${safeUrl(s.web_url)}" target="_blank" rel="noopener">site ↗</a>` : ''}</div></div></div>
-<div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} ${esc(q.currency || '')} <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
+<div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} USD <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
 ${s.status !== 'ok' ? `<div class="notice"><b>Données partielles :</b> ${esc(s.status_note || '')}</div>` : ''}
 ${u ? `<div class="grid" style="grid-template-columns:minmax(220px,300px) 1fr;align-items:center;gap:20px;margin-top:10px"><div>${C.radar(PILLARS.map((p) => ({ l: p[1], v: u.pillars[p[0]] })))}</div><div><div class="pillars">${PILLARS.map((p) => `<div title="${esc(p[3])}"><span class="klabel">${p[1]}</span>${bar(u.pillars[p[0]])}<span class="muted">${num(u.pillars[p[0]]) ? Math.round(u.pillars[p[0]] * 100) + 'ᵉ centile' : 'n.d.'}</span></div>`).join('')}<div><span class="klabel">Score de tri</span>${C.ring(u.score, { size: 64, stroke: 6 })}</div></div><div class="feedmeta" style="margin-top:12px">Chaque axe est un centile dans l'univers des ${U?.count || ''} actions suivies : 100 = meilleur de l'univers sur ce critère. C'est un classement relatif, pas une note absolue.</div></div></div>` : ''}
 </div>
@@ -383,7 +384,7 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
 <div class="card"><div class="sectionhead"><h3>Marge opérationnelle</h3></div>${lines(rs.filter((r) => !r.is_financial).map((r) => ({ name: r.ticker, pts: (r.fundamentals?.annual || []).slice(-8).map((y) => ({ l: (y.fy_end || '').slice(0, 4), v: num(y.operating_income) && num(y.revenue) && y.revenue ? y.operating_income / y.revenue : null })) })), { fmt: (vv) => pc(vv, 0) })}</div></div>`;
   }
   function bindCompare() {
-    const go = () => { cmp.tickers = [...new Set($('cmpInput').value.toUpperCase().split(/[\s,;]+/).filter(Boolean))].slice(0, 4); renderCompare(); };
+    const go = () => { cmp.tickers = [...new Set($('cmpInput').value.toUpperCase().split(/[\s,;]+/).filter(Boolean).map((t) => t.replace(/[./]/g, '-')))].slice(0, 4); renderCompare(); };
     $('cmpGo').addEventListener('click', go);
     $('cmpInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   }
@@ -448,7 +449,7 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
         tip: (p) => { const r = rows.find((x) => x.ticker === p.ticker); return `${r.ticker} — ${r.name}\nSolde ${r.net > 0 ? '+' : ''}${r.net} · ${r.conviction?.holders_n || 0} gérant(s) ≥ 1 % · poids cumulé ${pc(r.sw)}`; } });
     $('sigBody').innerHTML = `<div class="card" style="background:var(--panel2);margin-bottom:14px"><div class="sectionhead"><h3>Actualités × conviction des gérants</h3><span class="hint">Taille = nombre de gérants · clic = fiche</span></div>${chart}
 <div class="feedmeta">${cov.classified || 0} actualités classées sur ${cov.total || 0} sur ${b.days} jours${cov.total && cov.classified < cov.total ? ' (le reste est en cours de classement, les plus récentes d’abord)' : ''}. Le cadran rouge en haut à gauche réunit les idées où les gérants sont très engagés et où l’actualité est négative : c’est là qu’une thèse peut être en train de bouger.</div></div>
-<div class="card"><div class="sectionhead"><h3>Tableau de lecture</h3><span class="hint">${rows.length} ACTIONS AVEC ACTUALITÉS CLASSÉES</span></div><div class="tablewrap"><table><thead><tr><th>Action</th><th>Conviction 13F <span title="${esc(CONV_RULE)}">ⓘ</span></th><th>Gérants à ≥ 1 %</th><th>▲ Bullish</th><th>▼ Bearish</th><th>Solde</th><th>Lecture (règle fixe)</th><th>Dernière information marquante</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${L(r.ticker, 'sm')} ${tickerLink(r.ticker)} <div class="muted" style="font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div></td>
+<div class="card"><div class="sectionhead"><h3>Tableau de lecture</h3><span class="hint">${rows.length} actions avec actualités classées</span></div><div class="tablewrap"><table><thead><tr><th>Action</th><th>Conviction 13F <span title="${esc(CONV_RULE)}">ⓘ</span></th><th>Gérants à ≥ 1 %</th><th>▲ Bullish</th><th>▼ Bearish</th><th>Solde</th><th>Lecture (règle fixe)</th><th>Dernière information marquante</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${L(r.ticker, 'sm')} ${tickerLink(r.ticker)} <div class="muted" style="font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div></td>
 <td>${convTag(r.conviction)}<div class="muted" style="font-size:11px">poids cumulé ${pc(r.sw)} · max ${pc(r.conviction?.max_weight)}</div></td>
 <td style="white-space:normal;min-width:180px;font-size:11px">${(r.holders || []).slice(0, 4).map((h) => `${esc(h.name)} <b>${pc(h.weight)}</b>${h.change === 'nouvelle' ? ' <span class="green">nouv.</span>' : h.change === 'renforcée' ? ' <span class="green">↑</span>' : h.change === 'allégée' ? ' <span class="amber">↓</span>' : ''}`).join('<br>') || '<span class="muted">aucun à ≥ 1 %</span>'}${(r.holders || []).length > 4 ? `<br><span class="muted">+${r.holders.length - 4} autres</span>` : ''}</td>
 <td class="green">${r.bull_imp || 0} imp. · ${r.bull_sig || 0} sig.</td><td class="red">${r.bear_imp || 0} imp. · ${r.bear_sig || 0} sig.</td>
@@ -539,8 +540,8 @@ ${nodes}<text x="24" y="34" style="font:700 26px -apple-system,BlinkMacSystemFon
   function bindSearch() {
     const inp = $('globalSearch'), list = $('globalList');
     inp.addEventListener('focus', () => loadUniverse().then(() => { list.innerHTML = U.rows.map((r) => `<option value="${esc(r.ticker)}">${esc(r.name)}</option>`).join(''); }).catch(() => {}));
-    const go = () => { const v = inp.value.trim().toUpperCase(); if (!v) return; const hit = U?.rows.find((r) => r.ticker === v) || U?.rows.find((r) => r.name.toUpperCase().includes(v)); window.openStock(hit ? hit.ticker : v); inp.value = ''; };
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    const go = () => { const v = inp.value.trim().toUpperCase().replace(/[./]/g, '-'); if (!v) return; const hit = U?.rows.find((r) => r.ticker === v) || U?.rows.find((r) => r.ticker.startsWith(v)) || U?.rows.find((r) => r.name.toUpperCase().includes(v)); window.openStock(hit ? hit.ticker : v); inp.value = ''; };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { if (!U) loadUniverse().then(go, go); else go(); } });
     inp.addEventListener('change', () => { if (U?.rows.some((r) => r.ticker === inp.value.trim().toUpperCase())) go(); });
   }
   function init() {
