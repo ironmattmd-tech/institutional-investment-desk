@@ -60,7 +60,7 @@ export function matchTicker(company: string, cusip: string | null, list: { ticke
 
 const chunk = (s: string, n: number) => { const out: string[] = []; for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out; };
 
-export async function extractTheses(env: Env, maxDocs = 2): Promise<{ docs: number; theses: number; error: string | null }> {
+export async function extractTheses(env: Env, maxDocs = 5): Promise<{ docs: number; theses: number; error: string | null }> {
   const { results: docs } = await env.DB.prepare(`SELECT id, investor_id, kind, filed_at, issuer_name, issuer_cusip, body FROM manager_docs WHERE extracted_at IS NULL AND body IS NOT NULL ORDER BY filed_at DESC LIMIT ?`).bind(maxDocs).all<any>();
   if (!docs.length) return { docs: 0, theses: 0, error: null };
   const { results: list } = await env.DB.prepare(`SELECT ticker, name, issuer_cusip6 AS cusip6 FROM companies WHERE ticker IS NOT NULL`).all<any>();
