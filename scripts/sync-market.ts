@@ -47,7 +47,7 @@ const lastNews = new Map((d1(`SELECT ticker, MAX(published_at) last FROM news GR
 log(`## Synchro marché (Finnhub) — ${startedAt}\n\n${tickers.length} tickers suivis`);
 
 const out: string[] = [];
-let quotes = 0, newsRows = 0, newsDropped = 0;
+let quotes = 0, newsRows = 0, newsDropped = 0, returns = 0;
 for (const t of tickers) {
   const sym = finnhubSymbol(t);
   const qt = await fh<{ c: number; pc: number; dp: number; t: number }>("/quote", { symbol: sym });
@@ -62,6 +62,14 @@ for (const t of tickers) {
 ON CONFLICT(ticker) DO UPDATE SET price=excluded.price, prev_close=excluded.prev_close, change_pct=excluded.change_pct, quote_time=excluded.quote_time, retrieved_at=excluded.retrieved_at,
   market_cap_usd=COALESCE(excluded.market_cap_usd, quotes.market_cap_usd), shares_outstanding=COALESCE(excluded.shares_outstanding, quotes.shares_outstanding), currency=COALESCE(excluded.currency, quotes.currency), profile_retrieved_at=COALESCE(excluded.profile_retrieved_at, quotes.profile_retrieved_at), logo_url=COALESCE(excluded.logo_url, quotes.logo_url), web_url=COALESCE(excluded.web_url, quotes.web_url);`);
   } else if (qt) problems.push(`${t} : cours absent chez Finnhub (symbole ${sym})`);
+  // Variations sur plusieurs horizons : calculées par Finnhub (données quotidiennes), offre gratuite.
+  const mt = qt && qt.c > 0 ? await fh<{ metric?: Record<string, number | null> }>("/stock/metric", { symbol: sym, metric: "price" }) : null;
+  const m = mt?.metric ?? {}, rv = (k: string) => (typeof m[k] === "number" && Number.isFinite(m[k]) ? m[k] : null);
+  const r5 = rv("5DayPriceReturnDaily"), rm = rv("monthToDatePriceReturnDaily"), ry = rv("yearToDatePriceReturnDaily"), r52 = rv("52WeekPriceReturnDaily");
+  if ([r5, rm, ry, r52].some((v) => v !== null)) {
+    returns++;
+    out.push(`UPDATE quotes SET ret_5d = ${q(r5)}, ret_mtd = ${q(rm)}, ret_ytd = ${q(ry)}, ret_52w = ${q(r52)}, returns_retrieved_at = ${q(startedAt)} WHERE ticker = ${q(t)};`);
+  }
   const from = REFETCH ? daysAgo(30) : lastNews.get(t) ?? daysAgo(30);
   const news = await fh<{ id: number; datetime: number; headline: string; summary?: string; source: string; url: string }[]>("/company-news", { symbol: sym, from, to: today });
   const usable = (news ?? []).filter((n) => n.url && n.headline);
@@ -94,7 +102,7 @@ out.push(`DELETE FROM news WHERE published_at < ${q(daysAgo(120))};`);
 const status = quotes === 0 ? "error" : problems.length ? "partial" : "success";
 out.push(`UPDATE sources SET status = 'connected' WHERE id = 'finnhub';`);
 out.push(`INSERT INTO sync_runs (id, source_id, job_name, started_at, finished_at, status, source_period, records_seen, records_inserted, records_updated, error_message) VALUES (${[`sync-market-${startedAt}`, "finnhub", "sync-market", startedAt, new Date().toISOString(), status, today, tickers.length, newsRows, quotes, problems.length ? problems.slice(0, 20).join(" | ").slice(0, 1800) : null].map(q).join(", ")});`);
-log(`- appels Finnhub : ${calls} · cours : ${quotes}/${tickers.length} · actualités retenues : ${newsRows} (écartées hors sujet : ${newsDropped}) · dates de résultats : ${calRows} · statut : **${status}**`);
+log(`- appels Finnhub : ${calls} · cours : ${quotes}/${tickers.length} · variations : ${returns} · actualités retenues : ${newsRows} (écartées hors sujet : ${newsDropped}) · dates de résultats : ${calRows} · statut : **${status}**`);
 if (problems.length) log(`\n### Points signalés\n${problems.slice(0, 40).map((p) => `- ${p}`).join("\n")}`);
 if (DRY) { log("\n(--dry-run : rien n'est écrit en base)"); process.exit(0); }
 d1File("sync-market.sql", out);

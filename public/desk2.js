@@ -20,6 +20,8 @@
     return v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + s;
   };
   const date = (s) => (s ? new Date(s.length <= 10 ? s + 'T12:00:00Z' : s).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+  const rp = (v) => (num(v) ? `<span class="${v > 0 ? 'green' : v < 0 ? 'red' : ''}">${v > 0 ? '+' : ''}${x(v, 1)} %</span>` : '<span class="muted">—</span>');
+  const PERF = [['change_pct', 'Jour', 'Variation de la dernière séance'], ['ret_5d', 'Semaine', '5 dernières séances'], ['ret_mtd', 'Mois', 'Depuis le 1er du mois'], ['ret_ytd', 'Année', 'Depuis le 1er janvier'], ['ret_52w', '1 an', '52 semaines glissantes']];
   const tone = (v, good = 0) => (num(v) ? (v > good ? 'green' : v < good ? 'red' : '') : '');
   async function api(path) {
     const r = await fetch(path, { credentials: 'same-origin' });
@@ -241,7 +243,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     const key = {
       score: (r) => r.score, ticker: (r) => r.ticker, quality: (r) => r.pillars.quality, growth: (r) => r.pillars.growth, safety: (r) => r.pillars.safety,
       conviction: (r) => r.pillars.conviction, value: (r) => r.pillars.value, holders: (r) => r.conviction?.holders_n, roic: (r) => (r.is_financial ? r.metrics?.roe_avg_5y : r.metrics?.roic_avg_5y),
-      cagr: (r) => r.metrics?.revenue_cagr_5y, margin: (r) => r.metrics?.op_margin_avg_5y, fcfy: (r) => r.val?.fcf_yield, pe: (r) => r.val?.pe, cap: (r) => r.val?.cap,
+      cagr: (r) => r.metrics?.revenue_cagr_5y, margin: (r) => r.metrics?.op_margin_avg_5y, fcfy: (r) => r.val?.fcf_yield, pe: (r) => r.val?.pe, cap: (r) => r.val?.cap, d1: (r) => r.quote?.change_pct, w1: (r) => r.quote?.ret_5d, mtd: (r) => r.quote?.ret_mtd, ytd: (r) => r.quote?.ret_ytd,
     }[sel.sort];
     rows = rows.sort((a, b) => { const va = key(a), vb = key(b); if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return (va < vb ? -1 : va > vb ? 1 : 0) * sel.dir; });
     const th = (k, label, title = '') => `<th data-sort="${k}" title="${esc(title)}" class="sortable">${label}${sel.sort === k ? (sel.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`;
@@ -251,7 +253,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
       { W: 1200, h: 400, xl: 'Valorisation (centile, haut = moins cher)', yl: 'Qualité (centile)', tip: (p) => { const r = byTicker(p.ticker); return `${r.ticker} — ${r.name}\nQualité ${Math.round(p.y * 100)} · Valorisation ${Math.round(p.x * 100)} · ${p.s} gérant(s) · score ${num(r.score) ? Math.round(r.score) : '—'}`; } });
     $('stkCompare').disabled = picked.size < 2;
     $('stkCompare').textContent = `Comparer (${picked.size}/4)`;
-    $('stocksBody').innerHTML = `<div class="tablewrap"><table class="stk"><thead><tr><th></th>${th('ticker', 'Action')}${th('score', 'Score', 'Moyenne pondérée des piliers disponibles (au moins 3), en centile de l\'univers suivi')}${PILLARS.map((p) => th(p[0], p[1], p[3])).join('')}${th('holders', 'Gérants ≥1 %')}<th>Mouvements</th>${th('roic', 'ROIC/ROE 5a')}${th('cagr', 'CA 5a')}${th('margin', 'Marge op. 5a')}${th('fcfy', 'Rdt FCF')}${th('pe', 'P/E')}${th('cap', 'Capi.')}<th>Résultats</th></tr></thead><tbody>${
+    $('stocksBody').innerHTML = `<div class="tablewrap"><table class="stk"><thead><tr><th></th>${th('ticker', 'Action')}${th('score', 'Score', 'Moyenne pondérée des piliers disponibles (au moins 3), en centile de l\'univers suivi')}${PILLARS.map((p) => th(p[0], p[1], p[3])).join('')}${th('holders', 'Gérants ≥1 %')}<th>Mouvements</th>${th('roic', 'ROIC/ROE 5a')}${th('cagr', 'CA 5a')}${th('margin', 'Marge op. 5a')}${th('fcfy', 'Rdt FCF')}${th('pe', 'P/E')}${th('cap', 'Capi.')}${th('d1', 'Jour')}${th('w1', 'Semaine')}${th('mtd', 'Mois', 'Depuis le 1er du mois')}${th('ytd', 'Année', 'Depuis le 1er janvier')}<th>Résultats</th></tr></thead><tbody>${
       rows.map((r) => {
         const c = r.conviction || {}, m = r.metrics || {};
         const mv = [c.new_n ? `<span class="green">+${c.new_n} nouv.</span>` : '', c.added_n ? `<span class="green">${c.added_n} renf.</span>` : '', c.reduced_n ? `<span class="amber">${c.reduced_n} allég.</span>` : '', c.exited_n ? `<span class="red">${c.exited_n} sort.</span>` : ''].filter(Boolean).join(' ') || '<span class="muted">—</span>';
@@ -260,7 +262,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
 <td>${C.ring(r.score, { size: 44 })}</td>${PILLARS.map((p) => `<td>${bar(r.pillars[p[0]])}</td>`).join('')}
 <td>${c.holders_n ?? 0}${c.top10_n ? ` <span class="muted">(${c.top10_n} top 10)</span>` : ''}</td><td>${mv}</td>
 <td>${pc(r.is_financial ? m.roe_avg_5y : m.roic_avg_5y)}${r.is_financial ? ' <span class="muted">ROE</span>' : ''}</td><td class="${tone(m.revenue_cagr_5y)}">${pc(m.revenue_cagr_5y)}</td><td>${pc(m.op_margin_avg_5y)}</td>
-<td>${pc(r.val.fcf_yield)}</td><td>${x(r.val.pe, 1)}</td><td>${money(r.val.cap)}</td><td>${r.next_earnings ? date(r.next_earnings) : '<span class="muted">—</span>'}</td></tr>`;
+<td>${pc(r.val.fcf_yield)}</td><td>${x(r.val.pe, 1)}</td><td>${money(r.val.cap)}</td><td>${rp(r.quote?.change_pct)}</td><td>${rp(r.quote?.ret_5d)}</td><td>${rp(r.quote?.ret_mtd)}</td><td>${rp(r.quote?.ret_ytd)}</td><td>${r.next_earnings ? date(r.next_earnings) : '<span class="muted">—</span>'}</td></tr>`;
       }).join('')}</tbody></table></div>`;
   }
   function bindStocks() {
@@ -305,7 +307,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     const sectors = [...new Set(U.rows.map((r) => r.sector).filter(Boolean))].sort();
     box.innerHTML = `<div class="dirbar filters"><input id="dirQ" type="search" placeholder="Nom ou ticker" value="${esc(dir.q)}" autocomplete="off">
 <select id="dirSector"><option value="">Tous les secteurs</option>${sectors.map((x) => `<option${x === dir.sector ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
-<select id="dirSort">${[['name', 'Nom A → Z'], ['score', 'Score'], ['holders', 'Nombre de gérants'], ['cap', 'Capitalisation'], ['sector', 'Par secteur']].map(([k, l]) => `<option value="${k}"${k === dir.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
+<select id="dirSort">${[['name', 'Nom A → Z'], ['score', 'Score'], ['ytd', 'Depuis janvier'], ['d1', 'Jour'], ['w1', 'Semaine'], ['mtd', 'Mois'], ['holders', 'Nombre de gérants'], ['cap', 'Capitalisation'], ['sector', 'Par secteur']].map(([k, l]) => `<option value="${k}"${k === dir.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
 <span class="seg modeseg"><a class="on" href="#/stock">Cartes</a><a href="#/stocks">Tableau</a></span><span class="muted" id="dirCount"></span></div><div id="dirGrid"></div><div class="cmpbar" id="dirCmp" hidden><span id="dirCmpTxt"></span><span><button class="btn" id="dirCmpClear">Vider</button> <button class="btn" id="dirCmpGo">Comparer</button></span></div>`;
     $('dirQ').addEventListener('input', (e) => { dir.q = e.target.value; drawDirectory(); });
     $('dirSector').addEventListener('change', (e) => { dir.sector = e.target.value; drawDirectory(); });
@@ -325,13 +327,14 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
   function drawDirectory() {
     const q = dir.q.trim().toLowerCase().replace(/[./]/g, '-');
     const rows = U.rows.filter((r) => (!q || (r.ticker + ' ' + r.name).toLowerCase().includes(q)) && (!dir.sector || r.sector === dir.sector));
-    const by = { name: (r) => r.name.toLowerCase(), score: (r) => -(r.score ?? -1), holders: (r) => -(r.conviction?.holders_n ?? 0), cap: (r) => -(r.val?.cap ?? r.quote?.market_cap_usd ?? 0), sector: (r) => (r.sector || '~') + ' ' + r.name.toLowerCase() }[dir.sort];
+    const nz = (v) => (num(v) ? -v : Infinity);
+    const by = { ytd: (r) => nz(r.quote?.ret_ytd), d1: (r) => nz(r.quote?.change_pct), w1: (r) => nz(r.quote?.ret_5d), mtd: (r) => nz(r.quote?.ret_mtd), name: (r) => r.name.toLowerCase(), score: (r) => -(r.score ?? -1), holders: (r) => -(r.conviction?.holders_n ?? 0), cap: (r) => -(r.val?.cap ?? r.quote?.market_cap_usd ?? 0), sector: (r) => (r.sector || '~') + ' ' + r.name.toLowerCase() }[dir.sort];
     rows.sort((a, b) => { const va = by(a), vb = by(b); return va < vb ? -1 : va > vb ? 1 : 0; });
     $('dirCount').textContent = `${rows.length} fiche${rows.length > 1 ? 's' : ''} sur ${U.count}`;
     const card = (r) => {
       const n = r.conviction?.holders_n || 0, ch = r.quote?.change_pct;
       return `<div style="position:relative"><a href="#/action/${esc(r.ticker)}" data-ticker="${esc(r.ticker)}" class="dircard"><div class="who">${L(r.ticker)}<div class="nm"><b>${esc(r.ticker)}</b>${num(ch) ? ` <span class="${tone(ch)}">${ch > 0 ? '+' : ''}${x(ch, 1)} %</span>` : ''}<div class="feedmeta">${esc(r.name)}</div></div></div>
-<div class="dirmeta"><span>${esc(r.sector || '—')}</span><span>${n} gérant${n > 1 ? 's' : ''}</span></div><div class="dirscore">${C.ring(r.score, { size: 38 })}</div></a><input type="checkbox" class="pick" data-pick="${esc(r.ticker)}" aria-label="Comparer ${esc(r.ticker)}"${picked.has(r.ticker) ? ' checked' : ''}></div>`;
+<div class="dirmeta"><span>${esc(r.sector || '—')}</span><span>${n} gérant${n > 1 ? 's' : ''}</span></div><div class="dirperf">${PERF.slice(0, 4).map(([k, l, t]) => `<span title="${t}"><i>${l}</i>${rp(r.quote?.[k])}</span>`).join('')}</div><div class="dirscore">${C.ring(r.score, { size: 38 })}</div></a><input type="checkbox" class="pick" data-pick="${esc(r.ticker)}" aria-label="Comparer ${esc(r.ticker)}"${picked.has(r.ticker) ? ' checked' : ''}></div>`;
     };
     if (!rows.length) { $('dirGrid').innerHTML = '<div class="empty">Aucune fiche ne correspond.</div>'; return; }
     if (dir.sort === 'sector') {
@@ -360,7 +363,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     const mf = (v) => money(v, cur);
     box.innerHTML = `<a href="#/stock" class="backlink">← Toutes les fiches</a>
 <div class="card wide"><div class="sectionhead"><div class="who">${C.logo(s.ticker, s.logo, 'lg')}<div><h3 style="margin:0;font-size:22px">${esc(s.name)} <span class="muted">· ${esc(s.ticker)}</span></h3><div class="feedmeta">${esc(s.sector || 'Secteur non déclaré')} · exercice clos ${esc((s.fiscal_year_end || '').replace(/(\d\d)(\d\d)/, '$2/$1'))} · ${esc(s.taxonomy || '')} ${esc(cur)} · <a href="${safeUrl(s.sec_url)}" target="_blank" rel="noopener">dépôts SEC ↗</a>${s.web_url ? ` · <a href="${safeUrl(s.web_url)}" target="_blank" rel="noopener">site ↗</a>` : ''}</div></div></div>
-<div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} USD <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
+<div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} USD <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div><div class="perfrow">${PERF.map(([k, l, t]) => `<span title="${t}"><i>${l}</i>${rp(q[k])}</span>`).join('')}</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
 ${s.status !== 'ok' ? `<div class="notice"><b>Données partielles :</b> ${esc(s.status_note || '')}</div>` : ''}
 ${u ? `<div class="grid" style="grid-template-columns:minmax(220px,300px) 1fr;align-items:center;gap:20px;margin-top:10px"><div>${C.radar(PILLARS.map((p) => ({ l: p[1], v: u.pillars[p[0]] })))}</div><div><div class="pillars">${PILLARS.map((p) => `<div title="${esc(p[3])}"><span class="klabel">${p[1]}</span>${bar(u.pillars[p[0]])}<span class="muted">${num(u.pillars[p[0]]) ? Math.round(u.pillars[p[0]] * 100) + 'ᵉ centile' : 'n.d.'}</span></div>`).join('')}<div><span class="klabel">Score de tri</span>${C.ring(u.score, { size: 64, stroke: 6 })}</div></div><div class="feedmeta" style="margin-top:12px">Chaque axe est un centile dans l'univers des ${U?.count || ''} actions suivies : 100 = meilleur de l'univers sur ce critère. C'est un classement relatif, pas une note absolue.</div></div></div>` : ''}
 </div>
