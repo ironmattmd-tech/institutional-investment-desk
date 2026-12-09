@@ -8,12 +8,14 @@ import { stocks, stock, compare, feed, signals } from "./routes/stocks";
 import { gate } from "./auth";
 import { classifyPending } from "./classify";
 import { extractTheses } from "./theses";
+import { home } from "./routes/home";
 import { theses } from "./routes/theses";
 
 type Handler = (env: Env, req: Request) => Promise<Response>;
 
 const ROUTES: Record<string, Handler> = {
   "/api/v1/health": (env) => health(env),
+  "/api/v1/home": (env) => home(env),
   "/api/v1/data-status": (env) => dataStatus(env),
   "/api/v1/investors": (env, req) => investors(env, req),
   "/api/v1/smart-money": (env, req) => smartMoney(env, req),

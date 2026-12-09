@@ -111,6 +111,8 @@
     const [v, arg] = h.split('/');
     closeDrawer();
     if (v === 'action' && arg) { showView('stock'); if (current !== arg.toUpperCase()) renderStock(arg.toUpperCase()); return; }
+    if (v === 'overview') { location.replace('#/hub'); return; }
+    if (v === 'feed') { location.replace('#/signals'); return; }
     if (v === 'stock') { current = null; showView('stock'); renderDirectory(); return; }
     if (v && document.querySelector(`#nav button[data-view="${v}"]`)) showView(v);
     else if (!v) showView('hub');
@@ -144,21 +146,21 @@
     document.body.classList.toggle('onhub', v === 'hub');
     if (v === 'hub') renderHub();
     if (v === 'feed') renderFeed();
-    if (v === 'signals') renderSignals();
+    if (v === 'signals') { renderSignals(); renderFeed(); }
     if (v === 'stock' && !routing) { current = null; renderDirectory(); }
     drawSpaces(v); window.flushView?.(v);
   }));
   /* ---------- Navigation par espaces (barre fixe en haut) ---------- */
   const SPACES = [
-    ['Accueil', [['hub', 'Centre'], ['overview', 'Vue d’ensemble']]],
+    ['Accueil', [['hub', 'Accueil']]],
     ['Gérants', [['investors', 'Portefeuilles'], ['smart', 'Convergences']]],
-    ['Actions', [['stock', 'Toutes les fiches'], ['stocks', 'Screener'], ['compare', 'Comparer']]],
-    ['Actualités', [['signals', 'News × conviction'], ['feed', 'Flux']]],
+    ['Actions', [['stock', 'Actions'], ['stocks', 'Tableau'], ['compare', 'Comparer']], true],
+    ['Actualités', [['signals', 'Actualités'], ['feed', 'Flux']], true],
   ];
   function drawSpaces(v) {
     const sp = SPACES.find(([, subs]) => subs.some(([id]) => id === v));
     $('spaces').innerHTML = SPACES.map(([l, subs]) => `<a href="#/${subs[0][0]}"${sp && sp[0] === l ? ' class="on"' : ''}>${l}</a>`).join('')
-      + (sp && sp[1].length > 1 ? `<span class="sub">${sp[1].map(([id, l]) => `<a href="#/${id}"${id === v ? ' class="on"' : ''}>${l}</a>`).join('')}</span>` : '');
+      + (sp && !sp[2] && sp[1].length > 1 ? `<span class="sub">${sp[1].map(([id, l]) => `<a href="#/${id}"${id === v ? ' class="on"' : ''}>${l}</a>`).join('')}</span>` : '');
   }
   const tickerLink = (t, label) => `<a href="#" data-ticker="${esc(t)}" class="tlink">${esc(label ?? t)}</a>`;
   const bar = (v) => num(v) ? `<span class="pbar"><i style="width:${Math.round(v * 100)}%"></i></span>` : '<span class="muted">—</span>';
@@ -301,11 +303,21 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     box.innerHTML = `<div class="dirbar filters"><input id="dirQ" type="search" placeholder="Nom ou ticker" value="${esc(dir.q)}" autocomplete="off">
 <select id="dirSector"><option value="">Tous les secteurs</option>${sectors.map((x) => `<option${x === dir.sector ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
 <select id="dirSort">${[['name', 'Nom A → Z'], ['score', 'Score'], ['holders', 'Nombre de gérants'], ['cap', 'Capitalisation'], ['sector', 'Par secteur']].map(([k, l]) => `<option value="${k}"${k === dir.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
-<span class="muted" id="dirCount"></span></div><div id="dirGrid"></div>`;
+<span class="seg modeseg"><a class="on" href="#/stock">Cartes</a><a href="#/stocks">Tableau</a></span><span class="muted" id="dirCount"></span></div><div id="dirGrid"></div><div class="cmpbar" id="dirCmp" hidden><span id="dirCmpTxt"></span><span><button class="btn" id="dirCmpClear">Vider</button> <button class="btn" id="dirCmpGo">Comparer</button></span></div>`;
     $('dirQ').addEventListener('input', (e) => { dir.q = e.target.value; drawDirectory(); });
     $('dirSector').addEventListener('change', (e) => { dir.sector = e.target.value; drawDirectory(); });
     $('dirSort').addEventListener('change', (e) => { dir.sort = e.target.value; drawDirectory(); });
+    $('dirGrid').addEventListener('change', (e) => { const t = e.target.dataset?.pick; if (!t) return; if (e.target.checked) { if (picked.size < 4) picked.add(t); else e.target.checked = false; } else picked.delete(t); drawCmpBar(); });
+    $('dirCmpClear').addEventListener('click', () => { picked.clear(); drawDirectory(); });
+    $('dirCmpGo').addEventListener('click', () => { cmp.tickers = [...picked]; openView('compare'); });
+    $('dirExtra').style.display = '';
     drawDirectory();
+  }
+  function drawCmpBar() {
+    const bar = $('dirCmp'); if (!bar) return;
+    bar.hidden = picked.size === 0;
+    $('dirCmpTxt').textContent = `${picked.size} / 4 sélectionnée${picked.size > 1 ? 's' : ''} : ${[...picked].join(', ')}`;
+    $('dirCmpGo').disabled = picked.size < 2;
   }
   function drawDirectory() {
     const q = dir.q.trim().toLowerCase().replace(/[./]/g, '-');
@@ -315,20 +327,21 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     $('dirCount').textContent = `${rows.length} fiche${rows.length > 1 ? 's' : ''} sur ${U.count}`;
     const card = (r) => {
       const n = r.conviction?.holders_n || 0, ch = r.quote?.change_pct;
-      return `<a href="#/action/${esc(r.ticker)}" data-ticker="${esc(r.ticker)}" class="dircard"><div class="who">${L(r.ticker)}<div class="nm"><b>${esc(r.ticker)}</b>${num(ch) ? ` <span class="${tone(ch)}">${ch > 0 ? '+' : ''}${x(ch, 1)} %</span>` : ''}<div class="feedmeta">${esc(r.name)}</div></div></div>
-<div class="dirmeta"><span>${esc(r.sector || '—')}</span><span>${n} gérant${n > 1 ? 's' : ''}</span></div><div class="dirscore">${C.ring(r.score, { size: 38 })}</div></a>`;
+      return `<div style="position:relative"><a href="#/action/${esc(r.ticker)}" data-ticker="${esc(r.ticker)}" class="dircard"><div class="who">${L(r.ticker)}<div class="nm"><b>${esc(r.ticker)}</b>${num(ch) ? ` <span class="${tone(ch)}">${ch > 0 ? '+' : ''}${x(ch, 1)} %</span>` : ''}<div class="feedmeta">${esc(r.name)}</div></div></div>
+<div class="dirmeta"><span>${esc(r.sector || '—')}</span><span>${n} gérant${n > 1 ? 's' : ''}</span></div><div class="dirscore">${C.ring(r.score, { size: 38 })}</div></a><input type="checkbox" class="pick" data-pick="${esc(r.ticker)}" aria-label="Comparer ${esc(r.ticker)}"${picked.has(r.ticker) ? ' checked' : ''}></div>`;
     };
     if (!rows.length) { $('dirGrid').innerHTML = '<div class="empty">Aucune fiche ne correspond.</div>'; return; }
     if (dir.sort === 'sector') {
       const g = {}; rows.forEach((r) => (g[r.sector || 'Secteur non déclaré'] ??= []).push(r));
       $('dirGrid').innerHTML = Object.entries(g).map(([k, v]) => `<h4 class="dirhead">${esc(k)} <span class="muted">${v.length}</span></h4><div class="dirgrid">${v.map(card).join('')}</div>`).join('');
     } else $('dirGrid').innerHTML = `<div class="dirgrid">${rows.map(card).join('')}</div>`;
+    drawCmpBar();
   }
 
   async function renderStock(t) {
     const box = $('stockBody');
     if (!t) { current = null; renderDirectory(); return; }
-    current = t; skel(box, 10, true);
+    current = t; $('dirExtra').style.display = 'none'; skel(box, 10, true);
     let s;
     try { [s] = await Promise.all([api('/api/v1/stocks/' + encodeURIComponent(t)), loadUniverse().catch(() => null)]); }
     catch (e) { box.textContent = 'Erreur : ' + e.message; return; }
@@ -523,8 +536,8 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
     const chart = C.quad(rows.filter((r) => r.net !== 0 || r.sw > 0).map((r) => ({ ticker: r.ticker, l: r.ticker, x: r.net / maxNet, y: r.sw / maxW, s: r.conviction?.holders_n || 0 })),
       { xl: 'Solde des actualités classées (importante = 3, significative = 1)', yl: 'Poids cumulé chez les gérants à ≥ 1 %', tl: 'conviction forte · news négatives', tr: 'conviction forte · news positives',
         tip: (p) => { const r = rows.find((x) => x.ticker === p.ticker); return `${r.ticker} — ${r.name}\nSolde ${r.net > 0 ? '+' : ''}${r.net} · ${r.conviction?.holders_n || 0} gérant(s) ≥ 1 % · poids cumulé ${pc(r.sw)}`; } });
-    $('sigBody').innerHTML = `<div class="card" style="background:var(--panel2);margin-bottom:14px"><div class="sectionhead"><h3>Actualités × conviction des gérants</h3><span class="hint">Taille = nombre de gérants · clic = fiche</span></div>${chart}
-<div class="feedmeta">${cov.classified || 0} actualités classées sur ${cov.total || 0} sur ${b.days} jours${cov.total && cov.classified < cov.total ? ' (le reste est en cours de classement, les plus récentes d’abord)' : ''}. Le cadran rouge en haut à gauche réunit les idées où les gérants sont très engagés et où l’actualité est négative : c’est là qu’une thèse peut être en train de bouger.</div></div>
+    $('sigBody').innerHTML = `<details class="card sigmap" style="background:var(--panel2);margin-bottom:14px"><summary>Carte actualités × conviction <span class="hint">taille = nombre de gérants · clic = fiche</span></summary>${chart}
+<div class="feedmeta">${cov.classified || 0} actualités classées sur ${cov.total || 0} sur ${b.days} jours${cov.total && cov.classified < cov.total ? ' (le reste est en cours de classement, les plus récentes d’abord)' : ''}. Le cadran rouge en haut à gauche réunit les idées où les gérants sont très engagés et où l’actualité est négative : c’est là qu’une thèse peut être en train de bouger.</div></details>
 <div class="card"><div class="sectionhead"><h3>Tableau de lecture</h3><span class="hint">${rows.length} actions avec actualités classées</span></div><div class="tablewrap"><table><thead><tr><th>Action</th><th>Conviction 13F <span title="${esc(CONV_RULE)}">ⓘ</span></th><th>Gérants à ≥ 1 %</th><th>▲ Bullish</th><th>▼ Bearish</th><th>Solde</th><th>Lecture (règle fixe)</th><th>Dernière information marquante</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${L(r.ticker, 'sm')} ${tickerLink(r.ticker)} <div class="muted" style="font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div></td>
 <td>${convTag(r.conviction)}<div class="muted" style="font-size:11px">poids cumulé ${pc(r.sw)} · max ${pc(r.conviction?.max_weight)}</div></td>
 <td style="white-space:normal;min-width:180px;font-size:11px">${(r.holders || []).slice(0, 4).map((h) => `${esc(h.name)} <b>${pc(h.weight)}</b>${h.change === 'nouvelle' ? ' <span class="green">nouv.</span>' : h.change === 'renforcée' ? ' <span class="green">↑</span>' : h.change === 'allégée' ? ' <span class="amber">↓</span>' : ''}`).join('<br>') || '<span class="muted">aucun à ≥ 1 %</span>'}${(r.holders || []).length > 4 ? `<br><span class="muted">+${r.holders.length - 4} autres</span>` : ''}</td>
@@ -547,41 +560,36 @@ ${line('Devise des comptes', (r) => esc(r.currency || '—'))}
 
   /* ---------- Centre névralgique ---------- */
   const HUB = [
-    { v: 'overview', ico: '◫', l: 'Vue d’ensemble', sub: 'le desk en un coup d’œil', c: '#FFD866', lobe: 'EXPLORER' },
-    { v: 'investors', ico: '◉', l: 'Gérants', sub: 'portefeuilles 13F', c: '#FFD866', lobe: 'EXPLORER' },
-    { v: 'smart', ico: '⌁', l: 'Smart money', sub: 'convergences', c: '#FFD866', lobe: 'EXPLORER' },
-    { v: 'stocks', ico: '◆', l: 'Screener', sub: 'tri long terme', c: '#7FB6FF', lobe: 'ANALYSER' },
-    { v: 'stock', ico: '◇', l: 'Fiche action', sub: 'fondamentaux SEC', c: '#7FB6FF', lobe: 'ANALYSER' },
-    { v: 'compare', ico: '⇄', l: 'Comparer', sub: '2 à 4 actions', c: '#7FB6FF', lobe: 'ANALYSER' },
-    { v: 'feed', ico: '✦', l: 'Actualités', sub: 'résultats et news', c: '#4FD6A0', lobe: 'SUIVRE' },
-    { v: 'signals', ico: '◈', l: 'News × conviction', sub: 'bullish / bearish', c: '#4FD6A0', lobe: 'SUIVRE' },
-    { v: 'dataengine', ico: '⌘', l: 'Data engine', sub: 'sources et fraîcheur', c: '#A2AEC3', lobe: 'SYSTÈME' },
+    { v: 'investors', ico: '◉', l: 'Gérants', sub: 'portefeuilles 13F', c: '#FFD866' },
+    { v: 'smart', ico: '⌁', l: 'Convergences', sub: 'titres partagés', c: '#FFD866' },
+    { v: 'stock', ico: '◇', l: 'Actions', sub: 'fiches et screener', c: '#7FB6FF' },
+    { v: 'signals', ico: '◈', l: 'Actualités', sub: 'news × conviction', c: '#4FD6A0' },
   ];
-  const SYN = [['investors', 'smart'], ['smart', 'stocks'], ['stocks', 'stock'], ['stock', 'compare'], ['feed', 'signals'], ['signals', 'smart'], ['signals', 'stock'], ['overview', 'investors'], ['dataengine', 'overview'], ['feed', 'stock'], ['compare', 'stocks']];
+  const SYN = [['investors', 'smart'], ['stock', 'signals']];
   const hubStats = {};
   let hubLoading = false;
   function hubSvg() {
-    const W = 1200, H = 760, cx = W / 2, cy = H / 2 + 6, rx = 440, ry = 270;
-    const pos = {};
-    HUB.forEach((n, i) => { const a = -Math.PI / 2 + (i / HUB.length) * Math.PI * 2; pos[n.v] = { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }; });
+    const W = 1200, H = 250, cx = W / 2, cy = 105;
+    const pos = {}, XS = [150, 360, 840, 1050];
+    HUB.forEach((n, i) => { pos[n.v] = { x: XS[i], y: cy }; });
     // Neurones de fond : positions déterministes.
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const neu = Array.from({ length: 70 }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.6 + rnd() * 1.6, d: rnd() * 3 }));
-    const near = neu.flatMap((a, i) => neu.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 95).map((b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(127,182,255,.07)"/>`)).join('');
+    const neu = Array.from({ length: 40 }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.6 + rnd() * 1.6, d: rnd() * 3 }));
+    const near = neu.flatMap((a, i) => neu.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 110).map((b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(127,182,255,.07)"/>`)).join('');
     const curve = (a, b, bend) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y; return `M${a.x},${a.y} Q${mx - dy * bend},${my + dx * bend} ${b.x},${b.y}`; };
     const core = { x: cx, y: cy };
     const radial = HUB.map((n, i) => `<path id="hp${i}" class="hl flow" data-a="${n.v}" d="${curve(pos[n.v], core, 0.12)}"/>`).join('');
     const pulses = HUB.map((n, i) => `<circle r="2.6" class="pulse"><animateMotion dur="${2.8 + (i % 4) * 0.6}s" begin="-${i * 0.37 + 0.2}s" repeatCount="indefinite"><mpath href="#hp${i}"/></animateMotion></circle>`).join('');
     const syn = SYN.map(([a, b]) => `<path class="hl syn" data-a="${a}" data-b="${b}" d="${curve(pos[a], pos[b], -0.18)}"/>`).join('');
     const nodes = HUB.map((n) => { const p = pos[n.v], st = hubStats[n.v]; return `<g class="hn" data-v="${n.v}" style="--c:${n.c}" transform="translate(${p.x},${p.y})" tabindex="0" role="link" aria-label="${esc(n.l)}">
-<circle class="halo" r="70"/><circle class="disc" r="40"/><text class="ico" y="0">${n.ico}</text>
-<text class="lbl" y="66">${esc(n.l)}</text><text class="${st ? 'st' : 'sub'}" y="84">${esc(st || n.sub)}</text></g>`; }).join('');
+<circle class="halo" r="54"/><circle class="disc" r="32"/><text class="ico" y="0">${n.ico}</text>
+<text class="lbl" y="56">${esc(n.l)}</text><text class="${st ? 'st' : 'sub'}" y="74">${esc(st || n.sub)}</text></g>`; }).join('');
     return `<svg viewBox="0 0 ${W} ${H}" role="navigation" aria-label="Centre névralgique">
 <defs><radialGradient id="hnGlow"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <radialGradient id="coreG"><stop offset="0" stop-color="#F5C66B" stop-opacity=".35"/><stop offset="1" stop-color="#F5C66B" stop-opacity="0"/></radialGradient><linearGradient id="coreRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 ${near}${neu.map((n) => `<circle class="neuron" cx="${n.x}" cy="${n.y}" r="${n.r}" style="animation-delay:${n.d}s"/>`).join('')}
 ${syn}${radial}${pulses}
-<g class="core" transform="translate(${cx},${cy})"><circle r="150" fill="url(#coreG)" opacity=".5"/>
+<g class="core" transform="translate(${cx},${cy}) scale(.82)"><circle r="150" fill="url(#coreG)" opacity=".5"/>
 <circle r="86" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.24)" stroke-width="1"/><circle r="85" fill="none" stroke="url(#coreRim)" stroke-width="1.2"/>
 <g transform="translate(-17,-40) scale(.54)" style="color:#F5F5F7"><path d="M32 6 L4 58 M32 6 L60 58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M32 18 L16 48 M32 18 L48 48" stroke="#F5C66B" stroke-width="2.6" stroke-linecap="round" fill="none"/></g>
 <text y="24" style="font:600 17px -apple-system,BlinkMacSystemFont,Inter,sans-serif;letter-spacing:-.2px;fill:#F5F5F7">Sillage</text><text y="44" style="font:400 11.5px -apple-system,BlinkMacSystemFont,Inter,sans-serif;fill:rgba(235,235,245,.55)">13F, XBRL et news</text></g>
@@ -596,20 +604,25 @@ ${nodes}</svg>`;
       g.addEventListener('keydown', (e) => { if (e.key === 'Enter') openView(v); });
     });
   }
+  let homeData = null;
   async function renderHub() {
     drawHub();
     if (hubLoading) return; hubLoading = true;
-    const fmtN = (n) => new Intl.NumberFormat('fr-FR').format(n);
-    const jobs = [
-      loadUniverse().then((u) => { hubStats.stocks = `${u.count} actions notées`; hubStats.overview = `${u.rows.filter((r) => (r.conviction?.holders_n || 0) >= 3).length} convergences ≥ 3 gérants`; }),
-      api('/api/v1/investors').then((b) => { const n = (b.investors || []).filter((i) => i.in_universe).length; hubStats.investors = `${n} gérants suivis`; }),
-      api('/api/v1/signals?days=7').then((b) => { if (!b.market_data) return; const alert = b.rows.filter((r) => { const net = 3 * (r.bear_imp || 0) + (r.bear_sig || 0); return net >= 3 && convLevel(r.conviction) === 'forte'; }).length; hubStats.signals = `${alert} conviction(s) sous pression · 7 j`; hubStats.feed = `${fmtN(b.coverage?.total || 0)} news sur 7 jours`; }),
-      api('/api/v1/data-status').then((b) => { hubStats.dataengine = `${b.connected_sources} source${b.connected_sources > 1 ? 's' : ''} connectée${b.connected_sources > 1 ? 's' : ''}`; }),
-    ].map((p) => p.catch(() => null));
-    await Promise.all(jobs);
+    try { homeData = await api('/api/v1/home'); } catch (e) { hubLoading = false; $('homeBody').innerHTML = `<div class="notice">Accueil indisponible : ${esc(e.message)}</div>`; return; }
     hubLoading = false;
-    // Mise à jour des chiffres sur place : redessiner tout le centre provoquait un flash.
+    const b = homeData, k = b.counts || {}, fmtN = (n) => new Intl.NumberFormat('fr-FR').format(n || 0);
+    Object.assign(hubStats, { investors: `${k.investors} gérants suivis`, smart: `${k.convergences} titres ≥ 3 gérants`, stock: `${k.stocks} actions`, signals: b.market_data ? `${fmtN(k.news_7d)} news sur 7 jours` : 'news désactivées' });
     document.querySelectorAll('#hubMap .hn').forEach((g) => { const st = hubStats[g.dataset.v], t = g.querySelector('text.st, text.sub'); if (st && t) { t.textContent = st; t.setAttribute('class', 'st'); } });
+    const who = (t, name, logo) => `<a class="hrow" href="#/action/${esc(t)}" data-ticker="${esc(t)}">${C.logo(t, logo, 'sm')}<div class="nm"><b>${esc(t)}</b><div class="feedmeta">${esc(name)}</div></div>`;
+    const CH = { nouvelle: 'Nouvelle position', 'renforcée': 'Renforcée' };
+    const moves = (b.moves || []).map((m) => `${who(m.ticker, m.name, m.logo)}<div class="v"><div>${esc(m.investor)}</div><div class="feedmeta"><span class="green">${CH[m.change] || esc(m.change)}</span> · ${pc(m.weight)}${num(m.previous_weight) ? ' (avant ' + pc(m.previous_weight) + ')' : ''}</div></div></a>`).join('');
+    const conv = (b.convergences || []).map((c) => `${who(c.ticker, c.name, c.logo)}<div class="v"><b>${c.holders_n}</b> gérants<div class="feedmeta">poids moyen ${pc(c.avg_weight)}</div></div></a>`).join('');
+    const DIR = { bullish: '<span class="green">▲</span>', bearish: '<span class="red">▼</span>', neutre: '●' };
+    const watch = b.watch == null ? '<div class="muted">Actualités désactivées.</div>' : b.watch.length ? b.watch.map((n) => `<a class="hrow" href="${esc(n.url)}" target="_blank" rel="noopener">${C.logo(n.ticker, null, 'sm')}<div class="nm"><b>${esc(n.ticker)}</b> ${DIR[n.direction] || ''}<div class="feedmeta" title="${esc(n.headline)}">${esc(n.headline)}</div></div><div class="v feedmeta">${date(n.published_at)}</div></a>`).join('') : '<div class="muted">Aucune news importante sur une forte conviction cette semaine.</div>';
+    $('homeBody').innerHTML = `<div class="homegrid">
+<div class="card"><div class="sectionhead"><h3>Mouvements du trimestre</h3><span class="hint">${esc(k.period || '')} · ≥ 2 % du portefeuille</span></div>${moves || '<div class="muted">Aucun mouvement notable.</div>'}</div>
+<div class="card"><div class="sectionhead"><h3>Convergences</h3><a class="hint" href="#/smart">tout voir</a></div>${conv}</div>
+<div class="card"><div class="sectionhead"><h3>À surveiller</h3><span class="hint">news importantes · fortes convictions · 7 j</span></div>${watch}</div></div>`;
   }
   $('hubOrb').addEventListener('click', () => openView('hub'));
 
@@ -634,6 +647,8 @@ ${nodes}</svg>`;
       $('stkView').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
       $('stkScatterCard').style.display = b.dataset.mode === 'table' ? 'none' : '';
     });
+    { const sg2 = $('signals'), fd2 = $('feed'); sg2.insertAdjacentHTML('beforeend', '<h3 class="dirhead" style="font-size:18px;margin:28px 0 12px">Toutes les actualités</h3>'); while (fd2.firstChild) sg2.appendChild(fd2.firstChild); }
+    { const sc = $('ovSectors')?.closest('.card'); if (sc) $('dirExtra').appendChild(sc); }
     route(); { const v = activeView(); drawSpaces(v); window.flushView?.(v); }
     loadUniverse().then((b) => {
       const k = $('kpiStocks'); if (k) { k.textContent = b.count; $('kpiStocksMeta').textContent = 'Détenues à ≥ 1 % par au moins un gérant'; }
