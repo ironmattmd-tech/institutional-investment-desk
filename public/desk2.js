@@ -96,7 +96,9 @@
       r.score = n >= 3 && w > 0 ? (s / w) * 100 : null;
     }
   }
+  let uGo = null, uWanted = false;
   function loadUniverse() {
+    uWanted = true; if (uGo) { uGo(); uGo = null; }
     uPromise ??= api('/api/v1/stocks').then((b) => { U = b; for (const r of b.rows) if (r.logo) C.LOGOS[r.ticker] = r.logo; rankAll(b.rows); return b; }).catch((e) => { uPromise = null; throw e; });
     return uPromise;
   }
@@ -141,6 +143,7 @@
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.view;
     if (!routing) { const want = '#/' + v; if (location.hash !== want) history.pushState(null, '', want); }
+    if (v === 'investors' || v === 'smart' || v === 'compare') loadUniverse().catch(() => null);
     if (v === 'stocks') renderStocks();
     if (v === 'compare') renderCompare();
     document.body.classList.toggle('onhub', v === 'hub');
@@ -650,7 +653,7 @@ ${nodes}</svg>`;
     { const sg2 = $('signals'), fd2 = $('feed'); sg2.insertAdjacentHTML('beforeend', '<h3 class="dirhead" style="font-size:18px;margin:28px 0 12px">Toutes les actualités</h3>'); while (fd2.firstChild) sg2.appendChild(fd2.firstChild); }
     { const sc = $('ovSectors')?.closest('.card'); if (sc) $('dirExtra').appendChild(sc); }
     route(); { const v = activeView(); drawSpaces(v); window.flushView?.(v); }
-    loadUniverse().then((b) => {
+    new Promise((r) => { if (uWanted) r(); else uGo = r; }).then(() => loadUniverse()).then((b) => {
       const k = $('kpiStocks'); if (k) { k.textContent = b.count; $('kpiStocksMeta').textContent = 'Détenues à ≥ 1 % par au moins un gérant'; }
       const top = $('ovTop');
       if (top) { top.className = 'tiles'; top.innerHTML = b.rows.filter((r) => num(r.score)).sort((p, q) => q.score - p.score).slice(0, 12).map((r) => `<a class="tile" href="#" data-ticker="${esc(r.ticker)}"><div class="top">${L(r.ticker)}<div style="min-width:0"><div class="tk">${esc(r.ticker)}</div><div class="sub">${esc(r.name)}</div></div><span style="margin-left:auto">${C.ring(r.score, { size: 40, stroke: 4 })}</span></div><div class="sub">${(r.conviction?.holders_n || 0)} gérant(s) à ≥ 1 %</div><div class="sub">${r.is_financial ? 'ROE' : 'ROIC'} ${pc(r.is_financial ? r.metrics?.roe_avg_5y : r.metrics?.roic_avg_5y, 0)} · CA ${pc(r.metrics?.revenue_cagr_5y, 0)}/an</div></a>`).join(''); }
