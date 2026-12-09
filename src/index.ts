@@ -53,6 +53,7 @@ export default {
   },
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(classifyPending(env).then((r) => console.log(JSON.stringify({ level: "info", job: "classify-news", ...r }))));
-    ctx.waitUntil(extractTheses(env).then((r) => console.log(JSON.stringify({ level: "info", job: "extract-theses", ...r }))));
+    // Extraction des thèses en pause (09/12, demande de Math) : le quota gratuit Workers AI est réservé au classement des news.
+    if (env.THESES_ENABLED === "1") ctx.waitUntil(extractTheses(env).then((r) => console.log(JSON.stringify({ level: "info", job: "extract-theses", ...r }))));
   },
 } satisfies ExportedHandler<Env>;
