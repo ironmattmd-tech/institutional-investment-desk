@@ -74,7 +74,7 @@ export async function extractTheses(env: Env, maxDocs = 5): Promise<{ docs: numb
         const text = typeof res?.response === "string" ? res.response : JSON.stringify(res?.response ?? "");
         found.push(...parseTheses(text, d.body, single));
       }
-    } catch (e) { error = (e as Error).message.slice(0, 300); break; }
+    } catch (e) { error = (e as Error).message.slice(0, 300); await env.DB.prepare(`UPDATE manager_docs SET extract_error = ? WHERE id = ?`).bind('erreur IA : ' + error, d.id).run(); break; }
     const now = new Date().toISOString(), seen = new Set<string>();
     const stmts = found.filter((t) => { const k = normName(t.company); if (seen.has(k)) return false; seen.add(k); return true; }).map((t, i) =>
       env.DB.prepare(`INSERT OR REPLACE INTO theses (id, doc_id, investor_id, ticker, company, stance, summary, quote, filed_at, classifier, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
