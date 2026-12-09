@@ -119,6 +119,7 @@
   const openView = (id) => go('#/' + id);
   window.openStock = (t) => { current = null; go('#/action/' + encodeURIComponent(t.toUpperCase())); };
   window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => { const v = activeView(); drawSpaces(v); window.flushView?.(v); });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ticker]');
     if (a) {
@@ -145,7 +146,20 @@
     if (v === 'feed') renderFeed();
     if (v === 'signals') renderSignals();
     if (v === 'stock' && !routing) { current = null; renderDirectory(); }
+    drawSpaces(v); window.flushView?.(v);
   }));
+  /* ---------- Navigation par espaces (barre fixe en haut) ---------- */
+  const SPACES = [
+    ['Accueil', [['hub', 'Centre'], ['overview', 'Vue d’ensemble']]],
+    ['Gérants', [['investors', 'Portefeuilles'], ['smart', 'Convergences']]],
+    ['Actions', [['stock', 'Toutes les fiches'], ['stocks', 'Screener'], ['compare', 'Comparer']]],
+    ['Actualités', [['signals', 'News × conviction'], ['feed', 'Flux']]],
+  ];
+  function drawSpaces(v) {
+    const sp = SPACES.find(([, subs]) => subs.some(([id]) => id === v));
+    $('spaces').innerHTML = SPACES.map(([l, subs]) => `<a href="#/${subs[0][0]}"${sp && sp[0] === l ? ' class="on"' : ''}>${l}</a>`).join('')
+      + (sp && sp[1].length > 1 ? `<span class="sub">${sp[1].map(([id, l]) => `<a href="#/${id}"${id === v ? ' class="on"' : ''}>${l}</a>`).join('')}</span>` : '');
+  }
   const tickerLink = (t, label) => `<a href="#" data-ticker="${esc(t)}" class="tlink">${esc(label ?? t)}</a>`;
   const bar = (v) => num(v) ? `<span class="pbar"><i style="width:${Math.round(v * 100)}%"></i></span>` : '<span class="muted">—</span>';
   const tag = (t, cls = '') => `<span class="tag ${cls}">${esc(t)}</span>`;
@@ -620,7 +634,7 @@ ${nodes}</svg>`;
       $('stkView').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
       $('stkScatterCard').style.display = b.dataset.mode === 'table' ? 'none' : '';
     });
-    route();
+    route(); { const v = activeView(); drawSpaces(v); window.flushView?.(v); }
     loadUniverse().then((b) => {
       const k = $('kpiStocks'); if (k) { k.textContent = b.count; $('kpiStocksMeta').textContent = 'Détenues à ≥ 1 % par au moins un gérant'; }
       const top = $('ovTop');
