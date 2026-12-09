@@ -22,7 +22,7 @@
   "ai": { "binding": "AI" },
   "triggers": { "crons": ["*/20 * * * *"] },
   "vars": {
-    "APP_VERSION": "0.18.2",
+    "APP_VERSION": "0.19.0",
     "ENVIRONMENT": "production"
   },
   "observability": { "enabled": true }

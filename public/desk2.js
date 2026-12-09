@@ -111,6 +111,7 @@
     const [v, arg] = h.split('/');
     closeDrawer();
     if (v === 'action' && arg) { showView('stock'); if (current !== arg.toUpperCase()) renderStock(arg.toUpperCase()); return; }
+    if (v === 'stock') { current = null; showView('stock'); renderDirectory(); return; }
     if (v && document.querySelector(`#nav button[data-view="${v}"]`)) showView(v);
     else if (!v) showView('hub');
   }
@@ -136,14 +137,14 @@
   });
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.view;
-    if (!routing) { const want = v === 'stock' && current ? '#/action/' + current : '#/' + v; if (location.hash !== want) history.pushState(null, '', want); }
+    if (!routing) { const want = '#/' + v; if (location.hash !== want) history.pushState(null, '', want); }
     if (v === 'stocks') renderStocks();
     if (v === 'compare') renderCompare();
     document.body.classList.toggle('onhub', v === 'hub');
     if (v === 'hub') renderHub();
     if (v === 'feed') renderFeed();
     if (v === 'signals') renderSignals();
-    if (v === 'stock' && !current) renderStock(null);
+    if (v === 'stock' && !routing) { current = null; renderDirectory(); }
   }));
   const tickerLink = (t, label) => `<a href="#" data-ticker="${esc(t)}" class="tlink">${esc(label ?? t)}</a>`;
   const bar = (v) => num(v) ? `<span class="pbar"><i style="width:${Math.round(v * 100)}%"></i></span>` : '<span class="muted">—</span>';
@@ -274,9 +275,45 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
 
   /* ---------- Vue Fiche ---------- */
   let current = null;
+  /* ---------- Fiche action : répertoire de toutes les fiches ---------- */
+  const dir = { q: '', sector: '', sort: 'name' };
+  async function renderDirectory() {
+    const box = $('stockBody');
+    if (!U) skel(box, 10);
+    try { await loadUniverse(); } catch (e) { box.className = 'empty'; box.textContent = 'Erreur : ' + e.message; return; }
+    if (current) return;
+    box.className = '';
+    const sectors = [...new Set(U.rows.map((r) => r.sector).filter(Boolean))].sort();
+    box.innerHTML = `<div class="dirbar filters"><input id="dirQ" type="search" placeholder="Nom ou ticker" value="${esc(dir.q)}" autocomplete="off">
+<select id="dirSector"><option value="">Tous les secteurs</option>${sectors.map((x) => `<option${x === dir.sector ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
+<select id="dirSort">${[['name', 'Nom A → Z'], ['score', 'Score'], ['holders', 'Nombre de gérants'], ['cap', 'Capitalisation'], ['sector', 'Par secteur']].map(([k, l]) => `<option value="${k}"${k === dir.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
+<span class="muted" id="dirCount"></span></div><div id="dirGrid"></div>`;
+    $('dirQ').addEventListener('input', (e) => { dir.q = e.target.value; drawDirectory(); });
+    $('dirSector').addEventListener('change', (e) => { dir.sector = e.target.value; drawDirectory(); });
+    $('dirSort').addEventListener('change', (e) => { dir.sort = e.target.value; drawDirectory(); });
+    drawDirectory();
+  }
+  function drawDirectory() {
+    const q = dir.q.trim().toLowerCase().replace(/[./]/g, '-');
+    const rows = U.rows.filter((r) => (!q || (r.ticker + ' ' + r.name).toLowerCase().includes(q)) && (!dir.sector || r.sector === dir.sector));
+    const by = { name: (r) => r.name.toLowerCase(), score: (r) => -(r.score ?? -1), holders: (r) => -(r.conviction?.holders_n ?? 0), cap: (r) => -(r.val?.cap ?? r.quote?.market_cap_usd ?? 0), sector: (r) => (r.sector || '~') + ' ' + r.name.toLowerCase() }[dir.sort];
+    rows.sort((a, b) => { const va = by(a), vb = by(b); return va < vb ? -1 : va > vb ? 1 : 0; });
+    $('dirCount').textContent = `${rows.length} fiche${rows.length > 1 ? 's' : ''} sur ${U.count}`;
+    const card = (r) => {
+      const n = r.conviction?.holders_n || 0, ch = r.quote?.change_pct;
+      return `<a href="#/action/${esc(r.ticker)}" data-ticker="${esc(r.ticker)}" class="dircard"><div class="who">${L(r.ticker)}<div class="nm"><b>${esc(r.ticker)}</b>${num(ch) ? ` <span class="${tone(ch)}">${ch > 0 ? '+' : ''}${x(ch, 1)} %</span>` : ''}<div class="feedmeta">${esc(r.name)}</div></div></div>
+<div class="dirmeta"><span>${esc(r.sector || '—')}</span><span>${n} gérant${n > 1 ? 's' : ''}</span></div><div class="dirscore">${C.ring(r.score, { size: 38 })}</div></a>`;
+    };
+    if (!rows.length) { $('dirGrid').innerHTML = '<div class="empty">Aucune fiche ne correspond.</div>'; return; }
+    if (dir.sort === 'sector') {
+      const g = {}; rows.forEach((r) => (g[r.sector || 'Secteur non déclaré'] ??= []).push(r));
+      $('dirGrid').innerHTML = Object.entries(g).map(([k, v]) => `<h4 class="dirhead">${esc(k)} <span class="muted">${v.length}</span></h4><div class="dirgrid">${v.map(card).join('')}</div>`).join('');
+    } else $('dirGrid').innerHTML = `<div class="dirgrid">${rows.map(card).join('')}</div>`;
+  }
+
   async function renderStock(t) {
     const box = $('stockBody');
-    if (!t) { box.className = 'empty'; box.innerHTML = 'Choisis une action dans le screener, un portefeuille, Smart Money ou la recherche ci-dessus.'; return; }
+    if (!t) { current = null; renderDirectory(); return; }
     current = t; skel(box, 10, true);
     let s;
     try { [s] = await Promise.all([api('/api/v1/stocks/' + encodeURIComponent(t)), loadUniverse().catch(() => null)]); }
@@ -291,7 +328,7 @@ ${C.radar(PILLARS.map((p) => ({ l: p[1], v: r.pillars[p[0]] })), { size: 250 })}
     const yr = (r) => (r.fy_end || '').slice(0, 4);
     const row = (label, key, fmt) => `<tr><td>${label}</td>${a.map((r) => `<td>${fmt(r[key], r)}</td>`).join('')}</tr>`;
     const mf = (v) => money(v, cur);
-    box.innerHTML = `
+    box.innerHTML = `<a href="#/stock" class="backlink">← Toutes les fiches</a>
 <div class="card wide"><div class="sectionhead"><div class="who">${C.logo(s.ticker, s.logo, 'lg')}<div><h3 style="margin:0;font-size:22px">${esc(s.name)} <span class="muted">· ${esc(s.ticker)}</span></h3><div class="feedmeta">${esc(s.sector || 'Secteur non déclaré')} · exercice clos ${esc((s.fiscal_year_end || '').replace(/(\d\d)(\d\d)/, '$2/$1'))} · ${esc(s.taxonomy || '')} ${esc(cur)} · <a href="${safeUrl(s.sec_url)}" target="_blank" rel="noopener">dépôts SEC ↗</a>${s.web_url ? ` · <a href="${safeUrl(s.web_url)}" target="_blank" rel="noopener">site ↗</a>` : ''}</div></div></div>
 <div style="text-align:right">${q ? `<div class="kvalue sm">${x(q.price, 2)} USD <span class="${tone(q.change_pct)}">${num(q.change_pct) ? (q.change_pct > 0 ? '+' : '') + x(q.change_pct, 2) + ' %' : ''}</span></div><div class="feedmeta">Capi. ${money(q.market_cap_usd)} · cours du ${date(q.quote_time)} (Finnhub, différé)</div>` : `<div class="feedmeta">${esc(s.market_notice || 'Cours non disponible')}</div>`}</div></div>
 ${s.status !== 'ok' ? `<div class="notice"><b>Données partielles :</b> ${esc(s.status_note || '')}</div>` : ''}
@@ -339,9 +376,34 @@ ${(conv.small_holders || []).length ? `<div class="feedmeta">Positions symboliqu
 <div class="card"><div class="sectionhead"><h3>Dépôts SEC récents</h3><span class="hint">Résultats, événements, rapports</span></div>${(s.sec_events || []).length ? s.sec_events.map((e) => `<div class="feeditem"><div><a href="${safeUrl(e.url)}" target="_blank" rel="noopener">${esc(evLabel(e))}</a>${isResults(e) ? ' ' + tag('RÉSULTATS', 'greenbg') : ''}</div><div class="feedmeta">${date(e.filing_date)} · ${esc(e.form)}${e.report_date ? ' · période ' + date(e.report_date) : ''}</div></div>`).join('') : '<div class="muted">Aucun dépôt sur 18 mois.</div>'}</div>
 <div class="card"><div class="sectionhead"><h3>Actualités</h3><span class="hint">Finnhub · sens et poids = interprétation automatique</span></div>${s.news === null ? `<div class="muted">${esc(s.market_notice)}</div>` : s.news.length ? (() => { const t = tally(s.news), lv = convLevel(s.conviction_summary), rd = reading(lv, t.net); return `<div class="nsum"><div>${tallyLine(t)}</div><div style="margin-top:6px">${convTag(s.conviction_summary)} <span class="muted">${s.conviction_summary?.holders_n || 0} gérant(s) à ≥ 1 % · poids max ${pc(s.conviction_summary?.max_weight)}</span> · solde des news <b class="${t.net > 0 ? 'green' : t.net < 0 ? 'red' : ''}">${t.net > 0 ? '+' : ''}${t.net}</b></div><div class="${rd[1]}" style="margin-top:4px">${esc(rd[0])}</div></div>` + s.news.map((n) => nItem(n, false)).join(''); })() : '<div class="muted">Aucune actualité collectée.</div>'}</div>
 </div>
+<div class="card wide" id="thesesCard"><div class="sectionhead"><h3>Ce qu’en disent les gérants</h3><span class="hint">Schedule 13D et rapports de fonds (SEC) · résumé automatique</span></div><div class="muted">Chargement…</div></div>
 <div class="card wide"><div class="sectionhead"><h3>Classes d'actions et sources</h3></div><div class="feedmeta">${(s.classes || []).map((c) => `${esc(c.ticker || '?')} · CUSIP ${esc(c.cusip)} ${c.security_type ? '· ' + esc(c.security_type) : ''}`).join(' — ')}</div>
 <div class="feedmeta">${Object.values(s.sources || {}).map(esc).join(' · ')}. Les métriques sont calculées par le desk à partir des chiffres déposés ; une métrique sans données suffisantes reste vide plutôt qu'estimée.</div></div>`;
+    fillTheses($('thesesCard'), 'ticker=' + encodeURIComponent(s.ticker), false);
   }
+
+
+  /* ---------- Thèses des gérants (documents SEC) ---------- */
+  const STANCE = { achat: ['Achat', 'greenbg'], renforcement: ['Renforcement', 'greenbg'], 'allègement': ['Allègement', 'amberbg'], vente: ['Vente', 'redbg'], conservation: ['Conservation', 'goldbg'], activisme: ['Activisme', 'amberbg'], mention: ['Mention', 'dimbg'] };
+  function thesisItem(t, showCompany) {
+    const [lab, cls] = STANCE[t.stance] || [t.stance, 'dimbg'];
+    const who = showCompany ? (t.ticker ? `<a href="#/action/${encodeURIComponent(t.ticker)}" class="tlink">${esc(t.ticker)}</a> ${esc(t.company)}` : esc(t.company)) : `<b>${esc(t.investor)}</b>`;
+    return `<div class="feeditem"><div class="feedtitle">${who} <span class="tag ${cls}">${lab}</span></div>
+<div class="nwhy">${esc(t.summary)}</div>${t.quote ? `<div class="feedmeta" style="font-style:italic">« ${esc(t.quote)} »</div>` : ''}
+<div class="feedmeta">${esc(t.kind === '13d' ? t.form_type : (t.form_type === 'N-CSR' ? 'Rapport annuel du fonds' : 'Rapport semestriel du fonds'))} · déposé le ${date(t.filed_at)} · <a href="${safeUrl(t.url)}" target="_blank" rel="noopener">document SEC ↗</a></div></div>`;
+  }
+  async function fillTheses(el, qs, showCompany) {
+    if (!el) return;
+    const body = el.querySelector('.muted') || el.appendChild(document.createElement('div'));
+    try {
+      const b = await api('/api/v1/theses?' + qs);
+      const rows = b.rows || [];
+      body.className = '';
+      body.innerHTML = rows.length ? rows.slice(0, 30).map((t) => thesisItem(t, showCompany)).join('') + `<div class="feedmeta" style="margin-top:10px">${esc(b.method)}</div>`
+        : `<div class="muted">Aucune thèse publiée trouvée pour l’instant${b.coverage?.docs ? ` (${b.coverage.done || 0} documents analysés sur ${b.coverage.docs})` : ''}. Les gérants n’exposent leurs raisons qu’à certaines occasions : déclaration 13D d’un activiste, rapport d’un fonds commun.</div>`;
+    } catch (e) { body.textContent = 'Thèses indisponibles : ' + e.message; }
+  }
+  window.fillTheses = fillTheses;
 
   /* ---------- Vue Comparer ---------- */
   const cmp = { tickers: [] };

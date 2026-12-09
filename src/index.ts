@@ -7,6 +7,8 @@ import { portfolio, smartMoney } from "./routes/portfolio";
 import { stocks, stock, compare, feed, signals } from "./routes/stocks";
 import { gate } from "./auth";
 import { classifyPending } from "./classify";
+import { extractTheses } from "./theses";
+import { theses } from "./routes/theses";
 
 type Handler = (env: Env, req: Request) => Promise<Response>;
 
@@ -19,6 +21,7 @@ const ROUTES: Record<string, Handler> = {
   "/api/v1/compare": (env, req) => compare(env, req),
   "/api/v1/feed": (env, req) => feed(env, req),
   "/api/v1/signals": (env, req) => signals(env, req),
+  "/api/v1/theses": (env, req) => theses(env, req),
 };
 
 export async function handleApi(req: Request, env: Env): Promise<Response> {
@@ -50,5 +53,6 @@ export default {
   },
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(classifyPending(env).then((r) => console.log(JSON.stringify({ level: "info", job: "classify-news", ...r }))));
+    ctx.waitUntil(extractTheses(env).then((r) => console.log(JSON.stringify({ level: "info", job: "extract-theses", ...r }))));
   },
 } satisfies ExportedHandler<Env>;
